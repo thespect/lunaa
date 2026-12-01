@@ -1,10 +1,12 @@
-const CACHE = 'lunaa-ai-v2';
+const CACHE = 'lunaa-mono-v3';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './ai-engine.js',
+  './games.js',
+  './weather.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

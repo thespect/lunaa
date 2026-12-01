@@ -1,11 +1,11 @@
-# LUNAA AI · Laboratorio PWA de Sensores
+# LUNAA 3.0 · Sensores, Clima & Arcade
 
-PWA de telemetría de sensores móviles con **Inteligencia Artificial en tiempo real** (Edge AI 100% local + soporte opcional BYOK para Gemini / OpenAI).
+PWA de diseño **monocromático editorial** con 4 temas (`Oscuro`, `Claro`, `Papel / E-Ink` y `Alto Contraste`), navegación dinámica por secciones, juegos retro en Canvas, meteorología en tiempo real y telemetría de sensores con IA local.
 
-## Características principales
-- **⚡ Acelerómetro + Osciloscopio 60fps + Clasificador IA**: Gráfica en vivo de ejes X/Y/Z, cálculo de Fuerza G, pico máximo, contador adaptativo de pasos, detección de impactos/caídas y clasificación de actividad (`Reposo`, `En mano`, `Vehículo`, `Caminando`, `Corriendo`, `Impacto`).
-- **🤖 Copiloto LUNAA AI**: Chat inteligente con contexto en vivo de todos tus sensores, entrada/salida de voz (Web Speech API), respuestas locales offline y opción para conectar tu propia API Key de **Google Gemini** u **OpenAI**.
-- **🛰️ Geolocalización IA & Mapa**: Lectura puntual y rastreo continuo (`watchPosition`), cálculo de distancia (Haversine), velocidad, altitud, geocodificación inversa y mapa interactivo integrado.
-- **🧭 Giroscopio, Brújula & Horizonte Artificial**: Visualización en tiempo real de orientación 3D (`Alpha`, `Beta`, `Gamma`) y prueba de vibración háptica.
-- **🧪 Simulador de Escenarios IA**: Permite probar ondas cinemáticas realistas (`Reposo`, `Caminando`, `Corriendo`, `Vehículo`, `Impacto`) desde cualquier computadora.
-- **🩺 Diagnóstico Inteligente & 📦 Exportador de Evidencias**: Índice de preparación IA (0–100%), telemetría de batería/red/hardware, Wake Lock, grabador de sesión, generador de reporte académico con IA y exportación a **JSON** y **CSV**.
+## Módulos incluidos
+- **Arcade Monocromático (`games.js`)**:
+  - **Luna Bros**: juego de plataformas estilo Mario Bros con bloques `?`, monedas, tuberías, enemigos patrullando, niveles progresivos, controles por teclado/táctil y salto opcional agitando el dispositivo.
+  - **Snake**: clásico monocromático con récord guardado y control opcional inclinando el teléfono (giroscopio).
+- **Meteorología en Tiempo Real (`weather.js`)**: temperatura, sensación térmica, humedad, viento, presión, precipitación, gráfica horaria de 12 h en Canvas y pronóstico de 5 días vía Open-Meteo (búsqueda por ciudad o GPS automático).
+- **Sensores & Osciloscopio (`app.js`)**: geolocalización + rastreo continuo + mapa en escala de grises, acelerómetro con osciloscopio 60fps, giroscopio/brújula con horizonte artificial y simulador de escenarios.
+- **IA Local & Evidencias (`ai-engine.js`)**: clasificador de actividad, asistente consultable con contexto de clima y sensores (con opción BYOK para Gemini u OpenAI), grabador de sesión y exportación a JSON/CSV/Reporte.

@@ -7,12 +7,14 @@ import {
   askLunaAI,
   degToCardinal
 } from './ai-engine.js';
+import { ArcadeManager } from './games.js';
+import { fetchWeather, searchCity, weatherSVG, drawHourlyChart } from './weather.js';
 
 const $ = id => document.getElementById(id);
-
 const motionAI = new MotionAI();
 
 const state = {
+  weather: null,
   geo: {
     lat: null,
     lon: null,
@@ -35,13 +37,9 @@ const state = {
     source: 'Inactivo',
     listening: false,
     received: false,
-    activity: { label: 'Esperando telemetría', emoji: '🧠', confidence: 0, summary: 'Activa sensores o simulación.', alert: false }
+    activity: { label: 'Esperando telemetría', emoji: '', confidence: 0, summary: 'Activa sensores o simulación.', alert: false }
   },
-  orientation: {
-    alpha: null,
-    beta: null,
-    gamma: null
-  },
+  orientation: { alpha: null, beta: null, gamma: null },
   diag: {
     secure: window.isSecureContext,
     geo: 'geolocation' in navigator,
@@ -51,46 +49,34 @@ const state = {
     online: navigator.onLine
   },
   device: {
-    battery: 'No disponible',
-    network: navigator.onLine ? 'En línea' : 'Sin conexión',
+    battery: 'N/D',
+    network: navigator.onLine ? 'Online' : 'Offline',
     hw: `${navigator.hardwareConcurrency || '?'} cores / ${navigator.deviceMemory || '?'} GB`
   },
-  recording: {
-    active: false,
-    samples: []
-  },
-  sim: {
-    timer: null,
-    mode: null,
-    t: 0
-  },
+  recording: { active: false, samples: [] },
+  sim: { timer: null, mode: null, t: 0 },
   aiConfig: loadAIConfig(),
   wakeLock: null
 };
 
-// ===== Utilidades UI =====
+// ===== Toast & Config =====
 let toastTimer = null;
 function toast(msg) {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
 function loadAIConfig() {
-  try {
-    return JSON.parse(localStorage.getItem('lunaa_ai_config') || '{"provider":"local","apiKey":""}');
-  } catch {
-    return { provider: 'local', apiKey: '' };
-  }
+  try { return JSON.parse(localStorage.getItem('lunaa_ai_config') || '{"provider":"local","apiKey":""}'); }
+  catch { return { provider: 'local', apiKey: '' }; }
 }
 
 function saveAIConfig(cfg) {
   state.aiConfig = cfg;
-  try {
-    localStorage.setItem('lunaa_ai_config', JSON.stringify(cfg));
-  } catch {}
+  try { localStorage.setItem('lunaa_ai_config', JSON.stringify(cfg)); } catch {}
   updateAIBadge();
 }
 
@@ -101,23 +87,161 @@ function updateAIBadge() {
 }
 
 function updateGlobalBanner() {
-  const act = state.motion.activity;
   const parts = [];
-  if (state.motion.listening || state.sim.mode) {
-    parts.push(`${act.emoji} ${act.label} (${act.confidence}%) · ${state.motion.steps} pasos`);
-  } else {
-    parts.push('Sensores listos para iniciar');
+  if (state.weather) {
+    parts.push(`${Math.round(state.weather.temp)}°C ${state.weather.condition} (${state.weather.place.split(',')[0]})`);
   }
-  if (state.geo.lat != null) {
-    parts.push(`GPS ±${Math.round(state.geo.accuracy)}m${state.geo.place ? ' · ' + state.geo.place : ''}`);
+  if (state.motion.listening || state.sim.mode) {
+    parts.push(`${state.motion.activity.label} (${state.motion.activity.confidence}%) · ${state.motion.steps} pasos`);
+  } else {
+    parts.push('Sensores en espera');
   }
   if (state.recording.active) {
-    parts.push(`⏺ Grabando (${state.recording.samples.length} muestras)`);
+    parts.push(`REC ${state.recording.samples.length}`);
   }
-  $('globalAiBanner').textContent = parts.join('  |  ');
+  $('globalAiBanner').textContent = parts.join('  /  ');
 }
 
-// ===== Osciloscopio 60fps Canvas =====
+// ===== Temas Monocromáticos (Oscuro, Claro, Papel, Contraste) =====
+const themeButtons = document.querySelectorAll('[data-set-theme]');
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const metaColor = { dark: '#0b0b0b', light: '#f5f5f3', paper: '#ebe5d8', contrast: '#000000' }[theme] || '#0b0b0b';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', metaColor);
+  themeButtons.forEach(b => b.classList.toggle('active', b.dataset.setTheme === theme));
+  try { localStorage.setItem('lunaa_theme', theme); } catch {}
+  arcade?.redraw();
+  if (state.weather?.hourly) drawHourlyChart($('weatherCanvas'), state.weather.hourly);
+}
+
+themeButtons.forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme)));
+
+// ===== Navegación Dinámica por Pestañas =====
+const tabButtons = document.querySelectorAll('.tab-btn');
+const cards = document.querySelectorAll('.dashboard .card');
+
+tabButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    tabButtons.forEach(b => b.classList.toggle('active', b === btn));
+    cards.forEach(c => {
+      const secs = (c.dataset.section || '').split(' ');
+      const show = target === 'all' || secs.includes(target);
+      c.classList.toggle('hidden-tab', !show);
+    });
+    resizeCanvas();
+    if (state.weather?.hourly) drawHourlyChart($('weatherCanvas'), state.weather.hourly);
+  });
+});
+
+// ===== Arcade (Luna Bros + Snake) =====
+const arcade = new ArcadeManager($('gameCanvas'), hud => {
+  $('gameTitlePill').textContent = hud.title;
+  $('gameScore').textContent = String(hud.score);
+  $('gameHigh').textContent = String(hud.high);
+  $('gameMeta').textContent = hud.meta;
+});
+
+function selectGameUI(key) {
+  arcade.select(key);
+  const isMario = key === 'mario';
+  $('btnGameMario').className = isMario ? 'small' : 'secondary small';
+  $('btnGameSnake').className = !isMario ? 'small' : 'secondary small';
+  $('padMario').style.display = isMario ? 'grid' : 'none';
+  $('padSnake').style.display = !isMario ? 'grid' : 'none';
+  $('gameHelp').innerHTML = isMario
+    ? '<strong>Luna Bros:</strong> Flechas / WASD para correr, Espacio / ↑ para saltar. Golpea bloques «?», recoge monedas, aplasta enemigos desde arriba y llega a la bandera.'
+    : '<strong>Snake:</strong> Flechas / WASD o D-Pad para girar. Evita las paredes y tu propia cola. Activa control por sensores para dirigir inclinando el móvil.';
+}
+
+$('btnGameMario').addEventListener('click', () => selectGameUI('mario'));
+$('btnGameSnake').addEventListener('click', () => selectGameUI('snake'));
+$('btnGameStart').addEventListener('click', () => arcade.start());
+$('btnGamePause').addEventListener('click', () => arcade.pause());
+$('btnGameReset').addEventListener('click', () => arcade.reset());
+
+$('btnGameSensor').addEventListener('click', () => {
+  arcade.sensorControl = !arcade.sensorControl;
+  $('btnGameSensor').textContent = `Control por sensores: ${arcade.sensorControl ? 'ON' : 'OFF'}`;
+  toast(arcade.sensorControl ? 'Control por inclinación/sacudida activado.' : 'Control por sensores desactivado.');
+});
+
+// Controles táctiles Luna Bros
+function bindHold(el, onDown, onUp) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); onDown(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, onUp));
+}
+bindHold($('mLeft'), () => { arcade.games.mario.keys.left = true; if (!arcade.games.mario.running) arcade.start(); }, () => { arcade.games.mario.keys.left = false; });
+bindHold($('mRight'), () => { arcade.games.mario.keys.right = true; if (!arcade.games.mario.running) arcade.start(); }, () => { arcade.games.mario.keys.right = false; });
+bindHold($('mJump'), () => { arcade.games.mario.keys.jump = true; arcade.games.mario.triggerJump(); }, () => { arcade.games.mario.keys.jump = false; });
+
+// Controles táctiles Snake
+$('sUp').addEventListener('click', () => arcade.games.snake.setDir(0, -1));
+$('sDown').addEventListener('click', () => arcade.games.snake.setDir(0, 1));
+$('sLeft').addEventListener('click', () => arcade.games.snake.setDir(-1, 0));
+$('sRight').addEventListener('click', () => arcade.games.snake.setDir(1, 0));
+
+// ===== Meteorología (Open-Meteo) =====
+async function loadWeather(lat, lon, label) {
+  $('weatherPill').textContent = 'ACTUALIZANDO';
+  $('weatherPill').className = 'pill';
+  try {
+    const w = await fetchWeather(lat, lon, label);
+    state.weather = w;
+    $('weatherIconWrap').innerHTML = weatherSVG(w.icon);
+    $('wTemp').textContent = `${Math.round(w.temp)}°C`;
+    $('wCond').textContent = w.condition;
+    $('wPlace').textContent = w.place;
+    $('wUpdated').textContent = `Actualizado ${w.updatedAt}`;
+    $('wFeels').textContent = `${Math.round(w.feelsLike)}°C`;
+    $('wHum').textContent = `${w.humidity}%`;
+    $('wWind').textContent = `${Math.round(w.windSpeed)} km/h ${degToCardinal(w.windDir)}`;
+    $('wPress').textContent = `${Math.round(w.pressure)} hPa`;
+    $('wPrecip').textContent = `${w.precipitation} mm`;
+    $('weatherPill').textContent = 'EN VIVO';
+    $('weatherPill').className = 'pill live';
+
+    drawHourlyChart($('weatherCanvas'), w.hourly);
+
+    $('forecastGrid').innerHTML = w.daily.map(d => `
+      <div class="forecast-day">
+        <div class="f-name">${d.day}</div>
+        <div class="f-temp">${d.max}° / ${d.min}°</div>
+        <div class="f-desc">${d.desc}</div>
+      </div>
+    `).join('');
+
+    updateGlobalBanner();
+  } catch (err) {
+    $('weatherPill').textContent = 'OFFLINE';
+    $('wCond').textContent = 'No se pudo consultar el clima (sin conexión).';
+  }
+}
+
+$('weatherForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('cityInput').value.trim();
+  if (!q) return;
+  try {
+    $('weatherPill').textContent = 'BUSCANDO';
+    const city = await searchCity(q);
+    await loadWeather(city.lat, city.lon, city.name);
+    toast(`Clima actualizado: ${city.name}`);
+  } catch (err) {
+    toast(err.message || 'No se encontró la ciudad.');
+    $('weatherPill').textContent = 'ERROR';
+  }
+});
+
+$('btnWeatherGps').addEventListener('click', () => {
+  if (state.geo.lat != null) {
+    loadWeather(state.geo.lat, state.geo.lon, state.geo.place || 'Tu ubicación GPS');
+  } else {
+    $('loc').click();
+  }
+});
+
+// ===== Osciloscopio Monocromático 60fps =====
 const canvas = $('motionCanvas');
 const ctx = canvas.getContext('2d');
 const plotHistory = [];
@@ -125,68 +249,65 @@ const MAX_POINTS = 120;
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.max(300, Math.floor(rect.width * dpr));
-  canvas.height = Math.floor(190 * dpr);
+  canvas.width = Math.max(260, Math.floor(rect.width * dpr));
+  canvas.height = Math.floor(175 * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 function drawOscilloscope() {
-  const w = canvas.getBoundingClientRect().width || 300;
-  const h = 190;
-  ctx.clearRect(0, 0, w, h);
+  const rect = canvas.getBoundingClientRect();
+  const w = rect.width || 300;
+  const h = 175;
+  const s = getComputedStyle(document.documentElement);
+  const bg = s.getPropertyValue('--canvas-bg').trim() || '#080808';
+  const grid = s.getPropertyValue('--canvas-grid').trim() || 'rgba(255,255,255,0.08)';
+  const l1 = s.getPropertyValue('--line-1').trim() || '#ffffff';
+  const l2 = s.getPropertyValue('--line-2').trim() || '#a8a8a8';
+  const l3 = s.getPropertyValue('--line-3').trim() || '#666666';
 
-  // Rejilla sutil
-  ctx.strokeStyle = 'rgba(130, 170, 255, 0.1)';
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = grid;
   ctx.lineWidth = 1;
+  ctx.setLineDash([]);
   for (let i = 1; i < 4; i++) {
     const y = (h / 4) * i;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
-
-  // Línea cero
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-  ctx.beginPath();
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
-  ctx.stroke();
 
   if (plotHistory.length > 1) {
     const series = [
-      { key: 'x', color: '#00f5d4' },
-      { key: 'y', color: '#a78bfa' },
-      { key: 'z', color: '#ff4d94' }
+      { key: 'x', color: l1, dash: [] },
+      { key: 'y', color: l2, dash: [6, 4] },
+      { key: 'z', color: l3, dash: [2, 3] }
     ];
-    const scale = h / 42; // ±21 m/s² visibles
-    for (const s of series) {
-      ctx.save();
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = s.color;
-      ctx.shadowBlur = 8;
+    const scale = h / 42;
+    for (const ser of series) {
+      ctx.strokeStyle = ser.color;
+      ctx.lineWidth = ser.key === 'x' ? 2 : 1.5;
+      ctx.setLineDash(ser.dash);
       ctx.beginPath();
       plotHistory.forEach((pt, idx) => {
         const px = (idx / (MAX_POINTS - 1)) * w;
-        const py = Math.max(6, Math.min(h - 6, h / 2 - (pt[s.key] || 0) * scale));
+        const py = Math.max(6, Math.min(h - 6, h / 2 - (pt[ser.key] || 0) * scale));
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.setLineDash([]);
   } else {
-    ctx.fillStyle = 'rgba(143, 163, 199, 0.65)';
-    ctx.font = '12px JetBrains Mono, monospace';
-    ctx.fillText('ESPERANDO SEÑAL CINEMÁTICA…', 14, h / 2 - 6);
+    ctx.fillStyle = l3;
+    ctx.font = '11.5px IBM Plex Mono, monospace';
+    ctx.fillText('ESPERANDO SEÑAL CINEMÁTICA…', 12, h / 2 - 6);
   }
-
   requestAnimationFrame(drawOscilloscope);
 }
 
-// ===== Procesamiento de Movimiento & IA =====
+// ===== Procesamiento de Movimiento y Orientación =====
 function ingestMotion(x, y, z, origin, hasGravity = true) {
   state.motion.x = x;
   state.motion.y = y;
@@ -209,21 +330,22 @@ function ingestMotion(x, y, z, origin, hasGravity = true) {
   $('impacts').textContent = String(res.impacts);
   $('source').textContent = origin;
 
-  $('actEmoji').textContent = res.emoji;
   $('actLabel').textContent = res.label;
   $('actSummary').textContent = res.summary;
   $('actConf').textContent = `${res.confidence}%`;
   $('actConfBar').style.width = `${res.confidence}%`;
 
-  const orb = $('aiOrb');
+  arcade.applyShakeJump(res.gForce);
+
+  const mark = $('aiOrb');
   if (res.alert) {
-    orb.classList.add('alert');
+    mark.classList.add('alert');
     if (res.impactAlert) {
-      toast(`⚡ Alerta IA: Impacto detectado (${res.gForce.toFixed(2)} G)`);
-      if ('vibrate' in navigator) navigator.vibrate([120, 60, 120]);
+      toast(`Alerta de impacto: ${res.gForce.toFixed(2)} G`);
+      if ('vibrate' in navigator) navigator.vibrate([100, 50, 100]);
     }
   } else {
-    orb.classList.remove('alert');
+    mark.classList.remove('alert');
   }
 
   plotHistory.push({ x: x || 0, y: y || 0, z: z || 0 });
@@ -258,20 +380,20 @@ function ingestOrientation(alpha, beta, gamma) {
   const card = degToCardinal(alpha);
   $('cardinal').textContent = card;
 
-  if (alpha != null) {
-    $('compassNeedle').style.transform = `rotate(${-alpha}deg)`;
-  }
-  const pitchOffset = Math.max(-28, Math.min(28, (beta || 0) * 0.45));
+  if (alpha != null) $('compassNeedle').style.transform = `rotate(${-alpha}deg)`;
+  const pitchOffset = Math.max(-26, Math.min(26, (beta || 0) * 0.42));
   const rollAngle = Math.max(-60, Math.min(60, gamma || 0));
   $('horizonBall').style.transform = `translateY(${pitchOffset}px) rotate(${rollAngle}deg)`;
 
-  let posture = 'Horizontal / plano';
-  if (Math.abs(beta || 0) > 65) posture = 'Vertical (modo lectura/cámara)';
-  else if (Math.abs(beta || 0) > 25) posture = 'Inclinado en mano';
-  $('gyroAiInsight').innerHTML = `<strong>✦ IA de Orientación:</strong> Apuntando al <strong>${card}</strong> (${alpha != null ? Math.round(alpha) + '°' : '—'}). Postura estimada: <strong>${posture}</strong>.`;
+  arcade.applyOrientation(beta || 0, gamma || 0);
+
+  let posture = 'Horizontal';
+  if (Math.abs(beta || 0) > 65) posture = 'Vertical';
+  else if (Math.abs(beta || 0) > 25) posture = 'Inclinado';
+  $('gyroAiInsight').textContent = `Rumbo ${card} (${alpha != null ? Math.round(alpha) + '°' : '—'}) · Postura: ${posture}.`;
 }
 
-// ===== Sensores Reales (Motion + Orientation) =====
+// ===== Sensores Reales =====
 let motionTimeout = null;
 
 function onDeviceMotion(e) {
@@ -279,8 +401,8 @@ function onDeviceMotion(e) {
   if (!a || [a.x, a.y, a.z].every(v => v == null)) return;
   state.motion.received = true;
   const hasGrav = Boolean(e.accelerationIncludingGravity);
-  ingestMotion(a.x, a.y, a.z, hasGrav ? 'Sensor real (+G)' : 'Sensor real (lineal)', hasGrav);
-  $('motionStatus').textContent = 'Lecturas reales de movimiento en curso.';
+  ingestMotion(a.x, a.y, a.z, hasGrav ? 'Real (+G)' : 'Real (lineal)', hasGrav);
+  $('motionStatus').textContent = 'Lecturas reales en curso.';
   $('motionPill').textContent = 'EN VIVO';
   $('motionPill').className = 'pill live';
 }
@@ -312,7 +434,7 @@ function stopSensors() {
 $('start').addEventListener('click', async () => {
   stopSimulation();
   if (!window.isSecureContext) {
-    $('motionStatus').textContent = 'Se requiere HTTPS o localhost para acceder a sensores físicos.';
+    $('motionStatus').textContent = 'Se requiere HTTPS o localhost para sensores físicos.';
     return;
   }
   if (!('DeviceMotionEvent' in window)) {
@@ -322,10 +444,7 @@ $('start').addEventListener('click', async () => {
   try {
     if (typeof DeviceMotionEvent.requestPermission === 'function') {
       const p = await DeviceMotionEvent.requestPermission();
-      if (p !== 'granted') {
-        $('motionStatus').textContent = 'Permiso de movimiento no concedido.';
-        return;
-      }
+      if (p !== 'granted') { $('motionStatus').textContent = 'Permiso denegado.'; return; }
     }
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       try { await DeviceOrientationEvent.requestPermission(); } catch {}
@@ -334,20 +453,17 @@ $('start').addEventListener('click', async () => {
     state.motion.listening = true;
     $('start').disabled = true;
     $('stop').disabled = false;
-    $('motionStatus').textContent = 'Esperando señal de sensores…';
+    $('motionStatus').textContent = 'Esperando señal…';
     $('motionPill').textContent = 'CONECTANDO';
-    $('motionPill').className = 'pill warn';
-
     window.addEventListener('devicemotion', onDeviceMotion);
     window.addEventListener('deviceorientation', onDeviceOrientation);
-
     motionTimeout = setTimeout(() => {
       if (!state.motion.received && state.motion.listening) {
-        $('motionStatus').textContent = 'No llegan eventos físicos. Prueba en móvil HTTPS o usa el Simulador IA abajo.';
+        $('motionStatus').textContent = 'Sin eventos físicos. Prueba en móvil HTTPS o usa el simulador.';
       }
     }, 5500);
   } catch (err) {
-    $('motionStatus').textContent = 'Error al activar sensores: ' + err.message;
+    $('motionStatus').textContent = 'Error: ' + err.message;
     stopSensors();
   }
 });
@@ -363,18 +479,16 @@ $('resetMotion').addEventListener('click', () => {
   $('peakG').textContent = '0.00 G';
   $('steps').textContent = '0';
   $('impacts').textContent = '0';
-  toast('Picos y contador de pasos reiniciados.');
+  toast('Picos y pasos reiniciados.');
 });
 
-// ===== Simulador IA de Escenarios =====
+// ===== Simulador de Escenarios =====
 function stopSimulation() {
-  if (state.sim.timer) {
-    clearInterval(state.sim.timer);
-    state.sim.timer = null;
-  }
+  if (state.sim.timer) clearInterval(state.sim.timer);
+  state.sim.timer = null;
   state.sim.mode = null;
   $('stopSim').disabled = true;
-  $('simPill').textContent = 'OFF';
+  $('simPill').textContent = 'SIM OFF';
   $('simPill').className = 'pill';
   $('aiOrb').classList.remove('alert');
   updateGlobalBanner();
@@ -387,12 +501,10 @@ function startSimulation(mode) {
   state.sim.t = 0;
   $('stopSim').disabled = false;
   $('simPill').textContent = `SIM: ${mode.toUpperCase()}`;
-  $('simPill').className = 'pill warn';
+  $('simPill').className = 'pill live';
   $('motionPill').textContent = 'SIMULADO';
-  $('motionPill').className = 'pill warn';
   $('gyroPill').textContent = 'SIMULADO';
-  $('gyroPill').className = 'pill warn';
-  $('motionStatus').textContent = `Simulación IA activa (${mode}). Modo visual/demostrativo; no representa sensor físico.`;
+  $('motionStatus').textContent = `Simulación activa (${mode}). Modo demostrativo, no sensor físico.`;
 
   state.sim.timer = setInterval(() => {
     state.sim.t += 0.16;
@@ -404,48 +516,39 @@ function startSimulation(mode) {
       x = (Math.random() - 0.5) * 0.08;
       y = (Math.random() - 0.5) * 0.08;
       z = 9.81 + (Math.random() - 0.5) * 0.06;
-      alpha = 12 + Math.sin(t * 0.2) * 2;
-      beta = 2;
-      gamma = 1;
+      alpha = 12 + Math.sin(t * 0.2) * 2; beta = 2; gamma = 1;
     } else if (mode === 'walk') {
       x = Math.sin(t * 2.2) * 1.6 + (Math.random() - 0.5) * 0.4;
       y = Math.cos(t * 2.2) * 1.9 + (Math.random() - 0.5) * 0.4;
       z = 9.81 + Math.sin(t * 4.4) * 2.6;
-      beta = 38 + Math.sin(t * 2.2) * 8;
-      gamma = Math.cos(t * 2.2) * 10;
+      beta = 38 + Math.sin(t * 2.2) * 8; gamma = Math.cos(t * 2.2) * 10;
     } else if (mode === 'run') {
       x = Math.sin(t * 4.2) * 4.2 + (Math.random() - 0.5) * 1.1;
       y = Math.cos(t * 4.2) * 4.8 + (Math.random() - 0.5) * 1.1;
       z = 9.81 + Math.sin(t * 8.4) * 6.5;
-      beta = 55 + Math.sin(t * 4.2) * 16;
-      gamma = Math.cos(t * 4.2) * 18;
+      beta = 55 + Math.sin(t * 4.2) * 16; gamma = Math.cos(t * 4.2) * 18;
     } else if (mode === 'car') {
       x = Math.sin(t * 1.1) * 0.9 + (Math.random() - 0.5) * 0.7;
       y = Math.cos(t * 0.7) * 1.1 + (Math.random() - 0.5) * 0.6;
       z = 9.81 + (Math.random() - 0.5) * 1.5;
-      alpha = (90 + Math.sin(t * 0.4) * 25 + 360) % 360;
-      beta = 65 + Math.sin(t) * 2;
-      gamma = Math.sin(t * 0.8) * 6;
+      alpha = (90 + Math.sin(t * 0.4) * 25 + 360) % 360; beta = 65; gamma = Math.sin(t * 0.8) * 6;
     } else if (mode === 'impact') {
       const spike = Math.sin(t * 3) > 0.82 ? 18 : 1.2;
       x = (Math.random() - 0.5) * spike * 1.8;
       y = (Math.random() - 0.5) * spike * 1.8;
       z = 9.81 + (Math.random() - 0.5) * spike * 2.1;
-      beta = (Math.random() - 0.5) * 90;
-      gamma = (Math.random() - 0.5) * 80;
+      beta = (Math.random() - 0.5) * 90; gamma = (Math.random() - 0.5) * 80;
     }
 
-    ingestMotion(x, y, z, 'SIMULADO (IA Demo)', true);
+    ingestMotion(x, y, z, 'SIMULADO', true);
     ingestOrientation(alpha, beta, gamma);
   }, 85);
 }
 
-document.querySelectorAll('.sim-btn').forEach(btn => {
-  btn.addEventListener('click', () => startSimulation(btn.dataset.mode));
-});
+document.querySelectorAll('.sim-btn').forEach(btn => btn.addEventListener('click', () => startSimulation(btn.dataset.mode)));
 $('stopSim').addEventListener('click', stopSimulation);
 
-// ===== Geolocalización + Rastreo + Mapa + Reverse Geocoding =====
+// ===== Geolocalización =====
 let lastReverseTs = 0;
 
 async function reverseGeocode(lat, lon) {
@@ -459,21 +562,21 @@ async function reverseGeocode(lat, lon) {
     const label = [addr.suburb || addr.neighbourhood || addr.town || addr.city, addr.state, addr.country].filter(Boolean).join(', ');
     if (label) {
       state.geo.place = label;
-      $('geoAiInsight').innerHTML = `<strong>✦ ${analyzeGeoAI(state.geo)}</strong>`;
-      updateGlobalBanner();
+      $('geoAiInsight').textContent = analyzeGeoAI(state.geo);
+      loadWeather(lat, lon, label);
     }
   } catch {}
 }
 
 function updateMapPreview(lat, lon) {
   if (!navigator.onLine) {
-    $('mapPreview').innerHTML = `<div class="map-placeholder">Modo offline · Coordenadas fijadas en ${lat.toFixed(5)}, ${lon.toFixed(5)}</div>`;
+    $('mapPreview').innerHTML = `<div class="map-placeholder">Offline · ${lat.toFixed(5)}, ${lon.toFixed(5)}</div>`;
     return;
   }
   const d = 0.008;
   const bbox = `${lon - d},${lat - d},${lon + d},${lat + d}`;
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lon}`;
-  $('mapPreview').innerHTML = `<iframe title="Mapa de ubicación" loading="lazy" src="${src}"></iframe>`;
+  $('mapPreview').innerHTML = `<iframe title="Mapa" loading="lazy" src="${src}"></iframe>`;
 }
 
 function handlePosition(p) {
@@ -496,34 +599,31 @@ function handlePosition(p) {
   $('altitude').textContent = altitude != null ? `${Math.round(altitude)} m` : '—';
   $('distance').textContent = state.geo.distance >= 1000 ? `${(state.geo.distance / 1000).toFixed(2)} km` : `${Math.round(state.geo.distance)} m`;
 
-  $('locStatus').textContent = 'Ubicación recibida. Procesada localmente con LUNAA IA.';
+  $('locStatus').textContent = 'Ubicación recibida y procesada localmente.';
   $('geoPill').textContent = state.geo.watchId != null ? 'RASTREANDO' : 'FIJADA';
   $('geoPill').className = 'pill live';
   $('copyLoc').disabled = false;
   $('openMaps').disabled = false;
 
-  $('geoAiInsight').innerHTML = `<strong>✦ ${analyzeGeoAI(state.geo)}</strong>`;
+  $('geoAiInsight').textContent = analyzeGeoAI(state.geo);
   updateMapPreview(lat, lon);
+  loadWeather(lat, lon, state.geo.place || 'Ubicación GPS');
   reverseGeocode(lat, lon);
   updateGlobalBanner();
 }
 
 function handleGeoError(e) {
-  const msg = 'Error ' + e.code + ': ' + ({ 1: 'permiso denegado', 2: 'ubicación no disponible', 3: 'tiempo agotado' }[e.code] || e.message);
+  const msg = 'Error ' + e.code + ': ' + ({ 1: 'permiso denegado', 2: 'no disponible', 3: 'tiempo agotado' }[e.code] || e.message);
   state.geo.status = msg;
   $('locStatus').textContent = msg;
   $('geoPill').textContent = 'ERROR';
-  $('geoPill').className = 'pill danger';
+  $('geoPill').className = 'pill';
 }
 
 $('loc').addEventListener('click', () => {
-  if (!navigator.geolocation) {
-    $('locStatus').textContent = 'Este navegador no ofrece Geolocation API.';
-    return;
-  }
+  if (!navigator.geolocation) { $('locStatus').textContent = 'Geolocation API no disponible.'; return; }
   $('locStatus').textContent = 'Solicitando permiso y ubicación…';
   $('geoPill').textContent = 'BUSCANDO';
-  $('geoPill').className = 'pill warn';
   navigator.geolocation.getCurrentPosition(handlePosition, handleGeoError, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
 
@@ -535,10 +635,8 @@ $('watchLoc').addEventListener('click', () => {
     $('watchLoc').textContent = 'Rastreo en vivo';
     $('geoPill').textContent = 'PAUSADO';
     $('geoPill').className = 'pill';
-    toast('Rastreo GPS detenido.');
     return;
   }
-  $('locStatus').textContent = 'Iniciando rastreo continuo GPS…';
   $('watchLoc').textContent = 'Detener rastreo';
   state.geo.watchId = navigator.geolocation.watchPosition(handlePosition, handleGeoError, { enableHighAccuracy: true, maximumAge: 2000 });
 });
@@ -547,25 +645,19 @@ $('copyLoc').addEventListener('click', async () => {
   if (state.geo.lat == null) return;
   const txt = `${state.geo.lat.toFixed(6)}, ${state.geo.lon.toFixed(6)}`;
   await navigator.clipboard?.writeText(txt).catch(() => {});
-  toast(`Coordenadas copiadas: ${txt}`);
+  toast(`Copiado: ${txt}`);
 });
 
 $('openMaps').addEventListener('click', () => {
-  if (state.geo.lat == null) return;
-  window.open(`https://www.google.com/maps?q=${state.geo.lat},${state.geo.lon}`, '_blank', 'noopener');
+  if (state.geo.lat != null) window.open(`https://www.google.com/maps?q=${state.geo.lat},${state.geo.lon}`, '_blank', 'noopener');
 });
 
-// ===== Vibración Háptica =====
 $('btnVibrate').addEventListener('click', () => {
-  if ('vibrate' in navigator) {
-    navigator.vibrate([80, 50, 140]);
-    toast('Vibración háptica ejecutada.');
-  } else {
-    toast('Este dispositivo/navegador no soporta Vibration API.');
-  }
+  if ('vibrate' in navigator) { navigator.vibrate([80, 50, 120]); toast('Vibración ejecutada.'); }
+  else toast('Vibration API no soportada.');
 });
 
-// ===== Copiloto LUNAA AI =====
+// ===== Asistente IA =====
 function appendChat(text, role) {
   const box = $('chatMessages');
   const div = document.createElement('div');
@@ -581,211 +673,149 @@ async function sendChat(question) {
   if (!q) return;
   appendChat(q, 'user');
   $('chatInput').value = '';
-  $('chatStatusPill').textContent = 'PENSANDO…';
-  $('chatStatusPill').className = 'pill warn';
-
-  const thinking = appendChat('Analizando telemetría en vivo…', 'ai');
+  const thinking = appendChat('Procesando…', 'ai');
   const reply = await askLunaAI(q, state, state.aiConfig);
   thinking.textContent = reply.text;
   $('chatMessages').scrollTop = $('chatMessages').scrollHeight;
-  $('chatStatusPill').textContent = reply.engine;
-  $('chatStatusPill').className = 'pill ai';
+  $('aiEngineBadge').textContent = reply.engine;
 }
 
-$('chatForm').addEventListener('submit', e => {
-  e.preventDefault();
-  sendChat($('chatInput').value);
-});
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('chatInput').value); });
+document.querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', () => sendChat(ch.dataset.q)));
 
-document.querySelectorAll('.chip').forEach(ch => {
-  ch.addEventListener('click', () => sendChat(ch.dataset.q));
-});
-
-// Reconocimiento de voz (Web Speech API)
 $('btnVoiceIn').addEventListener('click', () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    toast('Reconocimiento de voz no disponible en este navegador.');
-    return;
-  }
+  if (!SR) { toast('Reconocimiento de voz no disponible.'); return; }
   const rec = new SR();
   rec.lang = 'es-MX';
-  rec.interimResults = false;
-  toast('🎙️ Escuchando… habla ahora');
-  rec.onresult = ev => {
-    const transcript = ev.results?.[0]?.[0]?.transcript;
-    if (transcript) sendChat(transcript);
-  };
+  toast('Escuchando…');
+  rec.onresult = ev => { const t = ev.results?.[0]?.[0]?.transcript; if (t) sendChat(t); };
   rec.onerror = () => toast('No se pudo capturar audio.');
   rec.start();
 });
 
-// Síntesis de voz IA
 $('btnSpeak').addEventListener('click', () => {
-  if (!('speechSynthesis' in window)) {
-    toast('Síntesis de voz no soportada en este navegador.');
-    return;
-  }
+  if (!('speechSynthesis' in window)) { toast('Síntesis de voz no soportada.'); return; }
   window.speechSynthesis.cancel();
-  const d = analyzeDiagnosticsAI(state.diag);
-  const summary = `Resumen de LUNAA I A. Preparación del sistema ${d.score} por ciento. Actividad detectada: ${state.motion.activity.label}. Pasos registrados: ${state.motion.steps}. ${state.geo.lat != null ? `Ubicación fijada con precisión de ${Math.round(state.geo.accuracy)} metros.` : 'Ubicación aún no solicitada.'}`;
+  const wTxt = state.weather ? `Temperatura actual ${Math.round(state.weather.temp)} grados, ${state.weather.condition}.` : '';
+  const summary = `Resumen LUNAA. ${wTxt} Actividad: ${state.motion.activity.label}. Pasos: ${state.motion.steps}.`;
   const utter = new SpeechSynthesisUtterance(summary);
   utter.lang = 'es-MX';
-  utter.rate = 1.04;
   window.speechSynthesis.speak(utter);
-  toast('🔊 Reproduciendo diagnóstico con Voz IA…');
+  toast('Reproduciendo resumen por voz.');
 });
 
-// ===== Diagnóstico y Telemetría de Dispositivo =====
+// ===== Diagnóstico & Evidencias =====
 function renderDiagnostics() {
   state.diag.online = navigator.onLine;
   $('secure').textContent = state.diag.secure ? 'Sí' : 'No';
-  $('geoSupport').textContent = state.diag.geo ? 'Disponible' : 'No';
-  $('motionSupport').textContent = state.diag.motion ? 'Disponible' : 'No';
-  $('oriSupport').textContent = state.diag.orientation ? 'Disponible' : 'No';
+  $('geoSupport').textContent = state.diag.geo ? 'OK' : 'No';
+  $('motionSupport').textContent = state.diag.motion ? 'OK' : 'No';
+  $('oriSupport').textContent = state.diag.orientation ? 'OK' : 'No';
   $('hwInfo').textContent = state.device.hw;
   $('onlinePill').textContent = state.diag.online ? 'ONLINE' : 'OFFLINE';
-  $('onlinePill').className = state.diag.online ? 'pill live' : 'pill warn';
+  $('onlinePill').className = state.diag.online ? 'pill live' : 'pill';
 
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (conn) {
-    state.device.network = `${(conn.effectiveType || 'net').toUpperCase()} ${conn.downlink ? conn.downlink + ' Mbps' : ''}`.trim();
-  } else {
-    state.device.network = state.diag.online ? 'En línea' : 'Offline';
-  }
+  state.device.network = conn ? `${(conn.effectiveType || 'net').toUpperCase()}` : (state.diag.online ? 'Online' : 'Offline');
   $('netInfo').textContent = state.device.network;
 
   const res = analyzeDiagnosticsAI(state.diag);
   $('diagScoreCircle').style.setProperty('--score', res.score);
   $('diagScoreText').textContent = `${res.score}%`;
   $('diagVerdict').textContent = res.verdict;
-  $('diagTips').innerHTML = res.tips.length
-    ? `<strong>✦ Consejos IA:</strong> ${res.tips.join(' ')}`
-    : '<strong>✦ IA:</strong> Todos los subsistemas críticos están listos.';
+  $('diagTips').textContent = res.tips.length ? res.tips.join(' ') : 'Todos los subsistemas listos.';
 }
 
 if ('getBattery' in navigator) {
   navigator.getBattery().then(bat => {
-    const updateBat = () => {
-      state.device.battery = `${Math.round(bat.level * 100)}%${bat.charging ? ' ⚡' : ''}`;
-      $('batteryInfo').textContent = state.device.battery;
-    };
-    updateBat();
-    bat.addEventListener('levelchange', updateBat);
-    bat.addEventListener('chargingchange', updateBat);
-  }).catch(() => { $('batteryInfo').textContent = 'Restringida'; });
+    const upd = () => { state.device.battery = `${Math.round(bat.level * 100)}%${bat.charging ? ' +' : ''}`; $('batteryInfo').textContent = state.device.battery; };
+    upd();
+    bat.addEventListener('levelchange', upd);
+    bat.addEventListener('chargingchange', upd);
+  }).catch(() => { $('batteryInfo').textContent = 'N/D'; });
 } else {
-  $('batteryInfo').textContent = 'No expuesta';
+  $('batteryInfo').textContent = 'N/D';
 }
 
 window.addEventListener('online', renderDiagnostics);
 window.addEventListener('offline', renderDiagnostics);
 
-// ===== Grabador de Sesión y Exportación =====
 $('btnRec').addEventListener('click', () => {
   state.recording.active = !state.recording.active;
   if (state.recording.active) {
     state.recording.samples = [];
-    $('btnRec').textContent = '⏹ Detener grabación';
-    $('recPill').className = 'pill danger';
-    $('recPill').textContent = 'Grabando…';
-    toast('Grabación de telemetría iniciada.');
-  } else {
-    $('btnRec').textContent = '⏺ Grabar sesión';
+    $('btnRec').textContent = 'Detener grabación';
     $('recPill').className = 'pill live';
-    toast(`Sesión detenida: ${state.recording.samples.length} muestras guardadas.`);
+    $('recPill').textContent = 'REC';
+    toast('Grabación iniciada.');
+  } else {
+    $('btnRec').textContent = 'Grabar sesión';
+    $('recPill').className = 'pill';
+    toast(`Guardadas ${state.recording.samples.length} muestras.`);
   }
   updateGlobalBanner();
 });
 
 $('btnGenReport').addEventListener('click', () => {
-  const report = generateAcademicReport(state);
-  $('reportBox').textContent = report;
-  toast('✨ Reporte académico IA generado.');
+  $('reportBox').textContent = generateAcademicReport(state);
+  toast('Reporte compilado.');
 });
 
 $('btnCopyReport').addEventListener('click', async () => {
-  const txt = $('reportBox').textContent;
-  await navigator.clipboard?.writeText(txt).catch(() => {});
-  toast('Reporte copiado al portapapeles.');
+  await navigator.clipboard?.writeText($('reportBox').textContent).catch(() => {});
+  toast('Reporte copiado.');
 });
 
 function downloadFile(filename, content, type) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
+  a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
 
 $('btnExportJson').addEventListener('click', () => {
-  const payload = {
+  downloadFile(`lunaa-${Date.now()}.json`, JSON.stringify({
     generatedAt: new Date().toISOString(),
+    weather: state.weather,
     geo: state.geo,
     motion: state.motion,
     orientation: state.orientation,
-    device: state.device,
     samples: state.recording.samples
-  };
-  downloadFile(`lunaa-telemetria-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json');
-  toast('Exportado en formato JSON.');
+  }, null, 2), 'application/json');
 });
 
 $('btnExportCsv').addEventListener('click', () => {
   const rows = state.recording.samples;
-  if (!rows.length) {
-    toast('Graba algunas muestras primero para exportar CSV.');
-    return;
-  }
+  if (!rows.length) { toast('Graba muestras primero.'); return; }
   const header = 'timestamp,x,y,z,g_force,activity,lat,lon,alpha\n';
   const body = rows.map(r => `${r.ts},${r.x},${r.y},${r.z},${r.g},"${r.activity}",${r.lat ?? ''},${r.lon ?? ''},${r.alpha ?? ''}`).join('\n');
-  downloadFile(`lunaa-sesion-${Date.now()}.csv`, header + body, 'text/csv');
-  toast(`CSV exportado (${rows.length} filas).`);
+  downloadFile(`lunaa-${Date.now()}.csv`, header + body, 'text/csv');
 });
 
-// ===== Wake Lock, Tema y Modal IA =====
+// ===== Wake Lock & Modal IA =====
 $('btnWakeLock').addEventListener('click', async () => {
-  if (!('wakeLock' in navigator)) {
-    toast('Screen Wake Lock no soportado en este navegador.');
-    return;
-  }
+  if (!('wakeLock' in navigator)) { toast('Wake Lock no soportado.'); return; }
   if (state.wakeLock) {
     await state.wakeLock.release();
     state.wakeLock = null;
-    $('btnWakeLock').textContent = '☀️ Pantalla';
-    toast('Wake Lock desactivado.');
+    $('btnWakeLock').textContent = 'Pantalla';
     return;
   }
   try {
     state.wakeLock = await navigator.wakeLock.request('screen');
-    $('btnWakeLock').textContent = '☀️ Activa';
-    toast('Pantalla bloqueada encendida para pruebas.');
-  } catch {
-    toast('No se pudo activar Wake Lock.');
-  }
+    $('btnWakeLock').textContent = 'Pantalla ON';
+    toast('Pantalla activa.');
+  } catch { toast('No se pudo activar Wake Lock.'); }
 });
 
-$('btnTheme').addEventListener('click', () => {
-  const html = document.documentElement;
-  const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
-  html.dataset.theme = next;
-  localStorage.setItem('lunaa_theme', next);
-});
-
-const savedTheme = localStorage.getItem('lunaa_theme');
-if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-
-// Modal Configuración IA
 const aiModal = $('aiModal');
 const aiProvider = $('aiProvider');
 const aiApiKey = $('aiApiKey');
 const apiKeyGroup = $('apiKeyGroup');
 
-function toggleKeyField() {
-  apiKeyGroup.style.display = aiProvider.value === 'local' ? 'none' : 'block';
-}
+const toggleKeyField = () => { apiKeyGroup.style.display = aiProvider.value === 'local' ? 'none' : 'block'; };
 aiProvider.addEventListener('change', toggleKeyField);
 
 $('btnConfigAI').addEventListener('click', () => {
@@ -794,25 +824,29 @@ $('btnConfigAI').addEventListener('click', () => {
   toggleKeyField();
   aiModal.classList.add('open');
 });
-
 $('btnCloseModal').addEventListener('click', () => aiModal.classList.remove('open'));
-aiModal.addEventListener('click', e => {
-  if (e.target === aiModal) aiModal.classList.remove('open');
-});
-
+aiModal.addEventListener('click', e => { if (e.target === aiModal) aiModal.classList.remove('open'); });
 $('btnSaveAI').addEventListener('click', () => {
   saveAIConfig({ provider: aiProvider.value, apiKey: aiApiKey.value.trim() });
   aiModal.classList.remove('open');
-  toast('Configuración de motor IA guardada.');
+  toast('Motor IA guardado.');
 });
 
 // ===== Inicialización =====
-window.addEventListener('resize', resizeCanvas);
+const savedTheme = localStorage.getItem('lunaa_theme') || 'dark';
+applyTheme(savedTheme);
+window.addEventListener('resize', () => {
+  resizeCanvas();
+  if (state.weather?.hourly) drawHourlyChart($('weatherCanvas'), state.weather.hourly);
+});
 resizeCanvas();
 requestAnimationFrame(drawOscilloscope);
 renderDiagnostics();
 updateAIBadge();
 updateGlobalBanner();
+
+// Cargar clima inicial (CDMX por defecto hasta que el usuario busque ciudad o active GPS)
+loadWeather(19.4326, -99.1332, 'Ciudad de México, MX');
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

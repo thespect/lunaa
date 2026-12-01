@@ -210,13 +210,18 @@ export function generateAcademicReport(state) {
   const diag = state.diag;
   const aiDiag = analyzeDiagnosticsAI(diag);
 
+  const w = state.weather;
   return [
-    '# REPORTE DE LABORATORIO PWA · LUNAA AI',
+    '# REPORTE DE LABORATORIO PWA · LUNAA',
     `Fecha y hora: ${now.toLocaleString('es-MX')}`,
     `Plataforma / Navegador: ${ua}`,
-    `Contexto seguro (HTTPS/localhost): ${diag.secure ? 'Sí' : 'No'} | Puntuación IA: ${aiDiag.score}/100`,
+    `Contexto seguro (HTTPS/localhost): ${diag.secure ? 'Sí' : 'No'} | Índice de preparación: ${aiDiag.score}/100`,
     '',
-    '## 1. Geolocalización',
+    '## 1. Meteorología',
+    w ? `- Lugar: ${w.place} (${w.condition})` : '- Sin datos meteorológicos cargados.',
+    w ? `- Temperatura: ${w.temp}°C (sensación ${w.feelsLike}°C) | Humedad: ${w.humidity}% | Viento: ${w.windSpeed} km/h | Presión: ${w.pressure} hPa` : '',
+    '',
+    '## 2. Geolocalización',
     `- Estado: ${geo.status}`,
     `- Latitud: ${geo.lat != null ? geo.lat.toFixed(6) : 'No registrada'}`,
     `- Longitud: ${geo.lon != null ? geo.lon.toFixed(6) : 'No registrada'}`,
@@ -339,6 +344,12 @@ async function callOpenAIAPI(question, state, apiKey) {
 
 function localAIResponse(question, state) {
   const q = question.toLowerCase();
+
+  if (/clima|tiempo|meteo|lluvia|temp|viento|humedad|calor|frio|frío/.test(q)) {
+    const w = state.weather;
+    if (!w) return 'Aún no hay datos meteorológicos cargados. Abre la sección Clima y busca una ciudad o usa tu GPS.';
+    return `Datos meteorológicos en ${w.place}:\n• Condición: ${w.condition}\n• Temperatura: ${w.temp}°C (sensación ${w.feelsLike}°C)\n• Humedad: ${w.humidity}% | Presión: ${w.pressure} hPa\n• Viento: ${w.windSpeed} km/h | Precipitación: ${w.precipitation} mm`;
+  }
 
   if (/reporte|informe|evidencia|practica|práctica|resumen/.test(q)) {
     return 'Aquí tienes un resumen ejecutivo generado por IA:\n\n' + generateAcademicReport(state);

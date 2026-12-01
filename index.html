@@ -3,144 +3,158 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#060913">
-  <meta name="description" content="LUNAA · Laboratorio PWA de sensores con Inteligencia Artificial en tiempo real, osciloscopio, brújula, rastreo GPS y copiloto IA.">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="description" content="LUNAA · PWA monocromática con sensores en tiempo real, datos meteorológicos, juegos retro (Luna Bros y Snake) y copiloto IA.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <title>LUNAA AI · Laboratorio PWA de Sensores</title>
+  <title>LUNAA · Sensores, Clima & Arcade</title>
 </head>
 <body>
-  <div class="bg-mesh" aria-hidden="true"></div>
-  <div class="bg-grid" aria-hidden="true"></div>
-
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="ai-orb" id="aiOrb" aria-hidden="true"></div>
+        <div class="brand-mark" id="aiOrb" aria-hidden="true"></div>
         <div>
-          <h1>LUNAA <span class="badge-ai">AI LAB 2.0</span></h1>
-          <p class="brand-sub">Telemetría PWA · Edge AI local + Copiloto Inteligente</p>
+          <h1>LUNAA <span class="version-tag">3.0</span></h1>
+          <p class="brand-sub">Sensores · Meteorología · Arcade · IA Local</p>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <button id="btnSpeak" class="ghost small" title="Leer resumen con Voz IA">🔊 Voz IA</button>
-        <button id="btnWakeLock" class="ghost small" title="Mantener pantalla encendida">☀️ Pantalla</button>
-        <button id="btnConfigAI" class="ai-btn small" title="Configurar motor de IA">✨ Motor IA</button>
-        <button id="btnTheme" class="ghost small" title="Cambiar tema">🌓</button>
+        <div class="theme-switch" role="group" aria-label="Selector de tema">
+          <button type="button" data-set-theme="dark" class="active">Oscuro</button>
+          <button type="button" data-set-theme="light">Claro</button>
+          <button type="button" data-set-theme="paper">Papel</button>
+          <button type="button" data-set-theme="contrast">Contraste</button>
+        </div>
+        <button id="btnSpeak" class="ghost small" title="Leer resumen por voz">Voz</button>
+        <button id="btnWakeLock" class="ghost small" title="Mantener pantalla encendida">Pantalla</button>
+        <button id="btnConfigAI" class="secondary small" title="Configurar motor de IA">Motor IA</button>
       </div>
     </div>
   </header>
 
-  <section class="ai-banner-wrap" aria-label="Resumen en vivo de IA">
-    <div class="ai-banner">
-      <div class="ai-banner-left">
-        <div class="ai-spark">✦</div>
-        <div>
-          <div class="ai-banner-title">LUNAA Edge AI · Análisis en Tiempo Real</div>
-          <div class="ai-banner-text" id="globalAiBanner">Inicializando red de sensores e inferencia local…</div>
-        </div>
-      </div>
-      <span class="pill ai" id="aiEngineBadge">Edge AI Local</span>
+  <nav class="subbar" aria-label="Secciones">
+    <div class="nav-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="all">Todo</button>
+      <button type="button" class="tab-btn" data-tab="games">Juegos</button>
+      <button type="button" class="tab-btn" data-tab="weather">Clima</button>
+      <button type="button" class="tab-btn" data-tab="sensors">Sensores</button>
+      <button type="button" class="tab-btn" data-tab="ai">IA & Reporte</button>
     </div>
-  </section>
+    <div class="live-ticker" id="globalAiBanner">Inicializando módulos…</div>
+  </nav>
 
   <main class="dashboard">
-    <!-- 1. Acelerómetro + Osciloscopio + Clasificador IA -->
-    <section class="card span-7">
+    <!-- ARCADE: LUNA BROS (tipo Mario) & SNAKE -->
+    <section class="card span-12" data-section="games">
       <div class="card-head">
         <div class="card-title-group">
-          <h2>⚡ 1. Movimiento & Clasificador IA</h2>
-          <p>Acelerómetro en tiempo real con osciloscopio 60fps, contador de pasos y detección de impactos.</p>
+          <h2>Arcade Monocromático · Luna Bros & Snake</h2>
+          <p>Juegos retro en Canvas con soporte para teclado, botones táctiles y control opcional por giroscopio/acelerómetro.</p>
         </div>
-        <span class="pill" id="motionPill">INACTIVO</span>
+        <div class="controls">
+          <button type="button" id="btnGameMario" class="small">Luna Bros</button>
+          <button type="button" id="btnGameSnake" class="secondary small">Snake</button>
+          <span class="pill live" id="gameTitlePill">LUNA BROS</span>
+        </div>
       </div>
 
-      <div class="controls">
-        <button id="start">Iniciar sensores</button>
-        <button id="stop" class="secondary" disabled>Detener</button>
-        <button id="resetMotion" class="ghost small">Reiniciar picos</button>
+      <div class="game-shell">
+        <div class="game-stage">
+          <div class="game-hud">
+            <span>PUNTOS: <strong id="gameScore">0</strong></span>
+            <span>RÉCORD: <strong id="gameHigh">0</strong></span>
+            <span id="gameMeta">NV 1 · VIDAS 3</span>
+          </div>
+          <canvas id="gameCanvas" class="game-canvas"></canvas>
+        </div>
+
+        <div class="game-sidebar">
+          <div class="controls">
+            <button type="button" id="btnGameStart">Iniciar</button>
+            <button type="button" id="btnGamePause" class="secondary">Pausa</button>
+            <button type="button" id="btnGameReset" class="ghost">Reiniciar</button>
+          </div>
+
+          <button type="button" id="btnGameSensor" class="ghost small">Control por sensores: OFF</button>
+
+          <!-- Controles táctiles para Luna Bros -->
+          <div id="padMario" class="platformer-pad" aria-label="Controles de plataforma">
+            <button type="button" id="mLeft" class="secondary">←</button>
+            <button type="button" id="mRight" class="secondary">→</button>
+            <button type="button" id="mJump">SALTAR</button>
+          </div>
+
+          <!-- Controles táctiles para Snake -->
+          <div id="padSnake" class="dpad-wrap" style="display:none" aria-label="Controles de Snake">
+            <button type="button" id="sUp" class="secondary dpad-up">↑</button>
+            <button type="button" id="sLeft" class="secondary dpad-left">←</button>
+            <button type="button" id="sDown" class="secondary dpad-down">↓</button>
+            <button type="button" id="sRight" class="secondary dpad-right">→</button>
+          </div>
+
+          <p class="note" id="gameHelp">
+            <strong>Luna Bros:</strong> Flechas / WASD para correr, Espacio / ↑ para saltar. Golpea bloques «?», recoge monedas, aplasta enemigos desde arriba y llega a la bandera.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- METEOROLOGÍA EN TIEMPO REAL -->
+    <section class="card span-6" data-section="weather">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2>Meteorología en Tiempo Real</h2>
+          <p>Temperatura, viento, humedad, presión y pronóstico de 12 h / 5 días vía Open-Meteo.</p>
+        </div>
+        <span class="pill" id="weatherPill">CARGANDO</span>
       </div>
 
-      <div class="status-box" id="motionStatus" role="status">Sensores inactivos. Inicia los sensores físicos o usa el Simulador IA.</div>
+      <form class="weather-search" id="weatherForm">
+        <input id="cityInput" class="input" type="text" placeholder="Buscar ciudad (ej. Monterrey, Guadalajara, Madrid…)" autocomplete="off">
+        <button type="submit" class="small">Buscar</button>
+        <button type="button" id="btnWeatherGps" class="secondary small">Usar GPS</button>
+      </form>
 
-      <div class="activity-bar">
-        <div class="activity-main">
-          <span class="activity-emoji" id="actEmoji">🧠</span>
+      <div class="weather-hero">
+        <div class="weather-main">
+          <div id="weatherIconWrap"></div>
           <div>
-            <div class="activity-label" id="actLabel">Esperando telemetría</div>
-            <div class="activity-sub" id="actSummary">La IA clasificará tu actividad al recibir muestras.</div>
+            <div class="weather-temp" id="wTemp">--°</div>
+            <div class="weather-cond" id="wCond">Obteniendo datos…</div>
           </div>
         </div>
-        <div class="confidence-meter">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted)">
-            <span>Confianza IA</span>
-            <strong id="actConf" style="color:var(--accent)">0%</strong>
-          </div>
-          <div class="confidence-track"><div class="confidence-fill" id="actConfBar"></div></div>
-        </div>
-      </div>
-
-      <div class="viz-box">
-        <canvas id="motionCanvas" class="viz-canvas"></canvas>
-        <div class="viz-legend">
-          <span><i class="dot" style="background:#00f5d4"></i>X</span>
-          <span><i class="dot" style="background:#a78bfa"></i>Y</span>
-          <span><i class="dot" style="background:#ff4d94"></i>Z</span>
+        <div class="weather-place">
+          <strong id="wPlace">—</strong>
+          <span id="wUpdated">Actualizado: --:--</span>
         </div>
       </div>
 
       <div class="metrics">
-        <div class="metric"><div class="metric-label">Eje X (m/s²)</div><div class="metric-value accent" id="x">—</div></div>
-        <div class="metric"><div class="metric-label">Eje Y (m/s²)</div><div class="metric-value violet" id="y">—</div></div>
-        <div class="metric"><div class="metric-label">Eje Z (m/s²)</div><div class="metric-value pink" id="z">—</div></div>
-        <div class="metric"><div class="metric-label">Fuerza G</div><div class="metric-value" id="gForce">—</div></div>
-        <div class="metric"><div class="metric-label">Pico Máx G</div><div class="metric-value" id="peakG">—</div></div>
-        <div class="metric"><div class="metric-label">Pasos IA</div><div class="metric-value accent" id="steps">0</div></div>
-        <div class="metric"><div class="metric-label">Impactos</div><div class="metric-value pink" id="impacts">0</div></div>
-        <div class="metric"><div class="metric-label">Origen</div><div class="metric-value" id="source" style="font-size:12px">—</div></div>
+        <div class="metric"><div class="metric-label">Sensación</div><div class="metric-value" id="wFeels">—</div></div>
+        <div class="metric"><div class="metric-label">Humedad</div><div class="metric-value" id="wHum">—</div></div>
+        <div class="metric"><div class="metric-label">Viento</div><div class="metric-value" id="wWind">—</div></div>
+        <div class="metric"><div class="metric-label">Presión</div><div class="metric-value" id="wPress">—</div></div>
+        <div class="metric"><div class="metric-label">Lluvia</div><div class="metric-value" id="wPrecip">—</div></div>
       </div>
+
+      <div class="viz-box">
+        <canvas id="weatherCanvas" class="weather-canvas"></canvas>
+      </div>
+
+      <div class="forecast-grid" id="forecastGrid"></div>
     </section>
 
-    <!-- 2. Copiloto LUNAA AI -->
-    <section class="card span-5">
+    <!-- GEOLOCALIZACIÓN Y MAPA -->
+    <section class="card span-6" data-section="sensors weather">
       <div class="card-head">
         <div class="card-title-group">
-          <h2>🤖 2. Copiloto LUNAA AI</h2>
-          <p>Pregunta sobre tus sensores en vivo, física o pide tu reporte académico.</p>
-        </div>
-        <span class="pill ai" id="chatStatusPill">LISTO</span>
-      </div>
-
-      <div class="chat-messages" id="chatMessages" aria-live="polite">
-        <div class="msg ai">¡Hola! Soy <strong>LUNAA AI</strong> ✨ Tengo visibilidad en tiempo real de tu GPS, acelerómetro, brújula y diagnóstico del dispositivo. ¿Qué analizamos hoy?</div>
-      </div>
-
-      <div class="chat-chips">
-        <button type="button" class="chip" data-q="Analiza mi estado general">📊 Estado general</button>
-        <button type="button" class="chip" data-q="¿Cómo va mi movimiento y pasos?">⚡ Movimiento</button>
-        <button type="button" class="chip" data-q="Analiza mi ubicación GPS">📍 GPS IA</button>
-        <button type="button" class="chip" data-q="Dame el diagnóstico y consejos">🩺 Diagnóstico</button>
-        <button type="button" class="chip" data-q="Genera mi reporte académico">📄 Reporte</button>
-      </div>
-
-      <form class="chat-form" id="chatForm">
-        <button type="button" id="btnVoiceIn" class="secondary small" title="Hablar con LUNAA AI">🎙️</button>
-        <input id="chatInput" type="text" placeholder="Pregúntale a LUNAA AI sobre tus sensores…" autocomplete="off">
-        <button type="submit" class="ai-btn">Enviar</button>
-      </form>
-      <p class="note">Funciona 100% gratis y offline con Edge AI local. Opcionalmente conecta tu API Key de Gemini u OpenAI en <strong>Motor IA</strong>.</p>
-    </section>
-
-    <!-- 3. Geolocalización Inteligente -->
-    <section class="card span-6">
-      <div class="card-head">
-        <div class="card-title-group">
-          <h2>🛰️ 3. Geolocalización IA & Mapa</h2>
-          <p>Lectura puntual, rastreo continuo de ruta, geocodificación inversa y análisis espacial.</p>
+          <h2>Geolocalización & Mapa</h2>
+          <p>Lectura puntual, rastreo continuo, velocidad, distancia recorrida y mapa monocromático.</p>
         </div>
         <span class="pill" id="geoPill">EN ESPERA</span>
       </div>
@@ -153,34 +167,87 @@
       </div>
 
       <div class="status-box" id="locStatus" role="status">Aún no se ha solicitado la ubicación.</div>
-      <div class="ai-insight-mini" id="geoAiInsight"><strong>✦ IA Geoespacial:</strong> Esperando coordenadas para analizar precisión, zona y velocidad.</div>
+      <div class="insight-line" id="geoAiInsight">Esperando coordenadas para analizar precisión, zona y velocidad.</div>
 
       <div class="metrics">
-        <div class="metric"><div class="metric-label">Latitud</div><div class="metric-value accent" id="lat">—</div></div>
-        <div class="metric"><div class="metric-label">Longitud</div><div class="metric-value accent" id="lon">—</div></div>
+        <div class="metric"><div class="metric-label">Latitud</div><div class="metric-value" id="lat">—</div></div>
+        <div class="metric"><div class="metric-label">Longitud</div><div class="metric-value" id="lon">—</div></div>
         <div class="metric"><div class="metric-label">Precisión</div><div class="metric-value" id="accuracy">—</div></div>
-        <div class="metric"><div class="metric-label">Velocidad</div><div class="metric-value violet" id="speed">—</div></div>
+        <div class="metric"><div class="metric-label">Velocidad</div><div class="metric-value" id="speed">—</div></div>
         <div class="metric"><div class="metric-label">Altitud</div><div class="metric-value" id="altitude">—</div></div>
-        <div class="metric"><div class="metric-label">Distancia</div><div class="metric-value pink" id="distance">0 m</div></div>
+        <div class="metric"><div class="metric-label">Distancia</div><div class="metric-value" id="distance">0 m</div></div>
       </div>
 
       <div class="map-preview" id="mapPreview">
-        <div class="map-placeholder">El mapa interactivo aparecerá aquí al obtener tu ubicación (los datos no se envían a ningún servidor propio).</div>
+        <div class="map-placeholder">El mapa interactivo aparecerá aquí al obtener tu ubicación.</div>
       </div>
     </section>
 
-    <!-- 4. Giroscopio & Brújula 3D -->
-    <section class="card span-6">
+    <!-- ACELERÓMETRO + OSCILOSCOPIO + CLASIFICADOR IA -->
+    <section class="card span-7" data-section="sensors">
       <div class="card-head">
         <div class="card-title-group">
-          <h2>🧭 4. Giroscopio, Brújula & Horizonte</h2>
-          <p>Orientación espacial 3D en tiempo real (Alpha, Beta, Gamma) con horizonte artificial.</p>
+          <h2>Movimiento, Osciloscopio & Clasificador IA</h2>
+          <p>Lectura de acelerómetro, detección de actividad, contador de pasos y alertas de impacto.</p>
+        </div>
+        <span class="pill" id="motionPill">INACTIVO</span>
+      </div>
+
+      <div class="controls">
+        <button id="start">Iniciar sensores</button>
+        <button id="stop" class="secondary" disabled>Detener</button>
+        <button id="resetMotion" class="ghost small">Reiniciar picos</button>
+      </div>
+
+      <div class="status-box" id="motionStatus" role="status">Sensores inactivos. Inicia sensores físicos o usa el simulador.</div>
+
+      <div class="activity-bar">
+        <div>
+          <div class="activity-label" id="actLabel">Esperando telemetría</div>
+          <div class="activity-sub" id="actSummary">La inferencia local clasificará tu actividad al recibir muestras.</div>
+        </div>
+        <div class="confidence-meter">
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">
+            <span>CONFIANZA</span>
+            <strong id="actConf" style="color:var(--text)">0%</strong>
+          </div>
+          <div class="confidence-track"><div class="confidence-fill" id="actConfBar"></div></div>
+        </div>
+      </div>
+
+      <div class="viz-box">
+        <canvas id="motionCanvas" class="viz-canvas"></canvas>
+        <div class="viz-legend">
+          <span>— X</span>
+          <span>-- Y</span>
+          <span>·· Z</span>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="metric-label">Eje X</div><div class="metric-value" id="x">—</div></div>
+        <div class="metric"><div class="metric-label">Eje Y</div><div class="metric-value" id="y">—</div></div>
+        <div class="metric"><div class="metric-label">Eje Z</div><div class="metric-value" id="z">—</div></div>
+        <div class="metric"><div class="metric-label">Fuerza G</div><div class="metric-value" id="gForce">—</div></div>
+        <div class="metric"><div class="metric-label">Pico G</div><div class="metric-value" id="peakG">—</div></div>
+        <div class="metric"><div class="metric-label">Pasos</div><div class="metric-value" id="steps">0</div></div>
+        <div class="metric"><div class="metric-label">Impactos</div><div class="metric-value" id="impacts">0</div></div>
+        <div class="metric"><div class="metric-label">Origen</div><div class="metric-value" id="source" style="font-size:11.5px">—</div></div>
+      </div>
+    </section>
+
+    <!-- GIROSCOPIO Y BRÚJULA -->
+    <section class="card span-5" data-section="sensors">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2>Giroscopio, Brújula & Horizonte</h2>
+          <p>Orientación espacial 3D (Alpha, Beta, Gamma) y vibración háptica.</p>
         </div>
         <span class="pill" id="gyroPill">INACTIVO</span>
       </div>
 
       <div class="gyro-grid">
-        <div class="compass-wrap" aria-label="Brújula y horizonte artificial">
+        <div class="compass-wrap" aria-label="Brújula y horizonte">
           <div class="compass-ring"></div>
           <span class="compass-dir n">N</span>
           <span class="compass-dir s">S</span>
@@ -191,122 +258,126 @@
         </div>
 
         <div class="metrics" style="grid-template-columns:repeat(2,1fr)">
-          <div class="metric"><div class="metric-label">Rumbo (Alpha)</div><div class="metric-value accent" id="alpha">—</div></div>
-          <div class="metric"><div class="metric-label">Cardinal</div><div class="metric-value pink" id="cardinal">—</div></div>
-          <div class="metric"><div class="metric-label">Pitch (Beta)</div><div class="metric-value violet" id="beta">—</div></div>
-          <div class="metric"><div class="metric-label">Roll (Gamma)</div><div class="metric-value" id="gamma">—</div></div>
+          <div class="metric"><div class="metric-label">Rumbo</div><div class="metric-value" id="alpha">—</div></div>
+          <div class="metric"><div class="metric-label">Cardinal</div><div class="metric-value" id="cardinal">—</div></div>
+          <div class="metric"><div class="metric-label">Pitch</div><div class="metric-value" id="beta">—</div></div>
+          <div class="metric"><div class="metric-label">Roll</div><div class="metric-value" id="gamma">—</div></div>
         </div>
       </div>
 
-      <div class="ai-insight-mini" id="gyroAiInsight"><strong>✦ IA de Orientación:</strong> Activa los sensores o inicia una simulación para visualizar inclinación y rumbo magnético.</div>
+      <div class="insight-line" id="gyroAiInsight">Activa los sensores o una simulación para visualizar inclinación y rumbo.</div>
 
       <div class="controls">
-        <button id="btnVibrate" class="secondary small">📳 Probar vibración háptica</button>
+        <button id="btnVibrate" class="secondary small">Probar vibración</button>
       </div>
     </section>
 
-    <!-- 5. Simulador IA de Escenarios -->
-    <section class="card span-4">
+    <!-- COPILOTO IA -->
+    <section class="card span-6" data-section="ai">
       <div class="card-head">
         <div class="card-title-group">
-          <h2>🧪 5. Simulador de Escenarios IA</h2>
-          <p>Prueba el osciloscopio, el clasificador IA y la brújula incluso sin sensores físicos.</p>
+          <h2>Asistente LUNAA IA</h2>
+          <p>Consulta telemetría, clima, diagnóstico o genera tu reporte académico.</p>
         </div>
-        <span class="pill warn" id="simPill">OFF</span>
+        <span class="pill" id="aiEngineBadge">Edge AI Local</span>
+      </div>
+
+      <div class="chat-messages" id="chatMessages" aria-live="polite">
+        <div class="msg ai">Listo. Tengo acceso local al clima, GPS, acelerómetro, brújula y diagnóstico. Escribe una consulta o usa un acceso rápido.</div>
+      </div>
+
+      <div class="chat-chips">
+        <button type="button" class="chip" data-q="¿Cómo está el clima?">Clima</button>
+        <button type="button" class="chip" data-q="Analiza mi estado general">Estado general</button>
+        <button type="button" class="chip" data-q="¿Cómo va mi movimiento y pasos?">Movimiento</button>
+        <button type="button" class="chip" data-q="Dame el diagnóstico y consejos">Diagnóstico</button>
+        <button type="button" class="chip" data-q="Genera mi reporte académico">Reporte</button>
+      </div>
+
+      <form class="chat-form" id="chatForm">
+        <button type="button" id="btnVoiceIn" class="secondary small" title="Dictar por voz">Mic</button>
+        <input id="chatInput" type="text" placeholder="Pregunta sobre sensores, clima o diagnóstico…" autocomplete="off">
+        <button type="submit">Enviar</button>
+      </form>
+      <span id="chatStatusPill" style="display:none">LISTO</span>
+    </section>
+
+    <!-- SIMULADOR + DIAGNÓSTICO + EVIDENCIAS -->
+    <section class="card span-6" data-section="sensors ai">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2>Simulador, Diagnóstico & Evidencias</h2>
+          <p>Escenarios de prueba, salud del navegador y exportación de datos.</p>
+        </div>
+        <span class="pill" id="simPill">SIM OFF</span>
       </div>
 
       <div class="controls">
-        <button class="secondary small sim-btn" data-mode="rest">🧘 Reposo</button>
-        <button class="secondary small sim-btn" data-mode="walk">🚶 Caminando</button>
-        <button class="secondary small sim-btn" data-mode="run">🏃 Corriendo</button>
-        <button class="secondary small sim-btn" data-mode="car">🚗 Vehículo</button>
-        <button class="danger small sim-btn" data-mode="impact">⚡ Impacto</button>
+        <button class="secondary small sim-btn" data-mode="rest">Reposo</button>
+        <button class="secondary small sim-btn" data-mode="walk">Caminando</button>
+        <button class="secondary small sim-btn" data-mode="run">Corriendo</button>
+        <button class="secondary small sim-btn" data-mode="car">Vehículo</button>
+        <button class="secondary small sim-btn" data-mode="impact">Impacto</button>
         <button id="stopSim" class="ghost small" disabled>Detener sim</button>
-      </div>
-
-      <p class="note">⚠️ La simulación genera ondas cinemáticas sintéticas para demostrar la interfaz y el modelo de IA; <strong>NO acredita acceso real</strong> al acelerómetro físico.</p>
-    </section>
-
-    <!-- 6. Diagnóstico Inteligente IA -->
-    <section class="card span-4">
-      <div class="card-head">
-        <div class="card-title-group">
-          <h2>🩺 6. Diagnóstico IA</h2>
-          <p>Salud del navegador, permisos, batería y red.</p>
-        </div>
-        <span class="pill live" id="onlinePill">ONLINE</span>
       </div>
 
       <div class="diag-score-wrap">
         <div class="score-circle" id="diagScoreCircle" style="--score:0"><span id="diagScoreText">0%</span></div>
-        <div>
-          <div style="font-weight:700;font-size:14px">Índice de Preparación IA</div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <strong style="font-size:13.5px">Índice de Preparación</strong>
+            <span class="pill live" id="onlinePill">ONLINE</span>
+          </div>
           <div class="note" id="diagVerdict">Analizando entorno…</div>
         </div>
       </div>
 
       <dl class="diag-list">
         <dt>Contexto seguro (HTTPS)</dt><dd id="secure">—</dd>
-        <dt>Geolocation API</dt><dd id="geoSupport">—</dd>
-        <dt>DeviceMotion</dt><dd id="motionSupport">—</dd>
-        <dt>DeviceOrientation</dt><dd id="oriSupport">—</dd>
-        <dt>Batería</dt><dd id="batteryInfo">—</dd>
-        <dt>Red / Conexión</dt><dd id="netInfo">—</dd>
-        <dt>Núcleos CPU / RAM</dt><dd id="hwInfo">—</dd>
+        <dt>Geolocation / Motion / Gyro</dt><dd><span id="geoSupport">—</span> · <span id="motionSupport">—</span> · <span id="oriSupport">—</span></dd>
+        <dt>Batería / Red</dt><dd><span id="batteryInfo">—</span> · <span id="netInfo">—</span></dd>
+        <dt>Hardware</dt><dd id="hwInfo">—</dd>
       </dl>
-
-      <div class="ai-insight-mini" id="diagTips">Cargando recomendaciones IA…</div>
-    </section>
-
-    <!-- 7. Grabador de Sesión y Evidencias IA -->
-    <section class="card span-4">
-      <div class="card-head">
-        <div class="card-title-group">
-          <h2>📦 7. Evidencias & Reporte IA</h2>
-          <p>Graba telemetría, genera tu reporte académico con IA y exporta en JSON/CSV.</p>
-        </div>
-        <span class="pill" id="recPill">0 muestras</span>
-      </div>
+      <div class="insight-line" id="diagTips">Cargando recomendaciones…</div>
 
       <div class="controls">
-        <button id="btnRec" class="danger small">⏺ Grabar sesión</button>
-        <button id="btnGenReport" class="ai-btn small">✨ Generar Reporte IA</button>
+        <button id="btnRec" class="small">Grabar sesión</button>
+        <span class="pill" id="recPill">0 muestras</span>
+        <button id="btnGenReport" class="secondary small">Generar reporte</button>
         <button id="btnCopyReport" class="ghost small">Copiar</button>
-        <button id="btnExportJson" class="secondary small">JSON</button>
-        <button id="btnExportCsv" class="secondary small">CSV</button>
+        <button id="btnExportJson" class="ghost small">JSON</button>
+        <button id="btnExportCsv" class="ghost small">CSV</button>
       </div>
 
-      <div class="report-box" id="reportBox">Presiona "Generar Reporte IA" para compilar automáticamente tus evidencias de laboratorio (dispositivo, permisos, GPS, acelerómetro, orientación y conclusiones IA).</div>
+      <div class="report-box" id="reportBox">Presiona «Generar reporte» para compilar clima, GPS, sensores y diagnóstico en texto estructurado.</div>
     </section>
   </main>
 
   <footer>
-    LUNAA AI Lab · PWA de telemetría inteligente · Procesamiento local respetuoso de la privacidad.
+    <span>LUNAA 3.0 · Instrumento PWA Monocromático</span>
+    <span>Datos de sensores procesados localmente · Clima vía Open-Meteo</span>
   </footer>
 
-  <!-- Modal de Configuración de Motor IA -->
+  <!-- Modal Configuración Motor IA -->
   <div class="modal-backdrop" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
     <div class="modal">
-      <h3 id="aiModalTitle">✨ Configurar Motor de IA</h3>
-      <p class="note">LUNAA incluye un motor <strong>Edge AI 100% local y gratuito</strong>. Si deseas respuestas generativas avanzadas en el Copiloto, puedes conectar tu propia API Key (se guarda solo en tu navegador via <code>localStorage</code>).</p>
-
+      <h3 id="aiModalTitle">Configurar Motor IA</h3>
+      <p class="note">El motor local funciona offline y sin claves. Si prefieres usar un LLM externo, guarda tu API Key localmente en este navegador.</p>
       <div>
-        <label for="aiProvider">Proveedor de IA</label>
+        <label for="aiProvider">Proveedor</label>
         <select id="aiProvider" class="input" style="width:100%">
-          <option value="local">Edge AI Local (Gratis · Offline · Sin API Key)</option>
-          <option value="gemini">Google Gemini (gemini-2.5-flash · BYOK)</option>
-          <option value="openai">OpenAI (gpt-4o-mini · BYOK)</option>
+          <option value="local">Edge AI Local (Offline / Sin API Key)</option>
+          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
         </select>
       </div>
-
       <div id="apiKeyGroup" style="display:none">
-        <label for="aiApiKey">API Key (solo se guarda localmente en este dispositivo)</label>
-        <input id="aiApiKey" type="password" class="input" style="width:100%" placeholder="Pega tu API key aquí…">
+        <label for="aiApiKey">API Key (solo en localStorage)</label>
+        <input id="aiApiKey" type="password" class="input" style="width:100%" placeholder="Pega tu clave…">
       </div>
-
       <div class="controls" style="justify-content:flex-end">
         <button id="btnCloseModal" class="ghost">Cancelar</button>
-        <button id="btnSaveAI" class="ai-btn">Guardar configuración</button>
+        <button id="btnSaveAI">Guardar</button>
       </div>
     </div>
   </div>

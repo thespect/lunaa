@@ -1,12 +1,12 @@
 {
-  "name": "LUNAA AI · Laboratorio PWA de Sensores",
-  "short_name": "LUNAA AI",
+  "name": "LUNAA · Sensores, Clima & Arcade",
+  "short_name": "LUNAA",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#060913",
-  "theme_color": "#060913",
-  "description": "Laboratorio PWA de sensores con Inteligencia Artificial local, osciloscopio 60fps, brújula 3D, rastreo GPS y copiloto IA.",
+  "background_color": "#0b0b0b",
+  "theme_color": "#0b0b0b",
+  "description": "PWA monocromática con sensores en tiempo real, meteorología Open-Meteo, juegos retro (Luna Bros y Snake) e IA local.",
   "icons": [
     {
       "src": "icon-192.png",
