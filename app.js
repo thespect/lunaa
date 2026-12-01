@@ -135,10 +135,35 @@ tabButtons.forEach(btn => {
   });
 });
 
-// ===== Multijugador Online P2P (2-4 Jugadores) =====
+// ===== Multijugador Online P2P (2-4 Jugadores) + Configuración de Partida =====
 let arcade = null;
+const matchConfig = { players: 4, laps: 3, timeLimit: 0 };
 
-function runSyncedCountdown(gameId) {
+function readMatchConfigUI() {
+  matchConfig.players = Number($('cfgPlayers').value) || 4;
+  matchConfig.laps = Number($('cfgLaps').value) || 3;
+  matchConfig.timeLimit = Number($('cfgTime').value) || 0;
+  return { ...matchConfig };
+}
+
+function applyMatchConfigUI(cfg) {
+  if (!cfg) return;
+  if (cfg.players != null) { matchConfig.players = Number(cfg.players); $('cfgPlayers').value = String(matchConfig.players); }
+  if (cfg.laps != null) { matchConfig.laps = Number(cfg.laps); $('cfgLaps').value = String(matchConfig.laps); }
+  if (cfg.timeLimit != null) { matchConfig.timeLimit = Number(cfg.timeLimit); $('cfgTime').value = String(matchConfig.timeLimit); }
+  arcade?.setMatchConfig(matchConfig);
+}
+
+['cfgPlayers', 'cfgLaps', 'cfgTime'].forEach(id => {
+  $(id).addEventListener('change', () => {
+    const cfg = readMatchConfigUI();
+    arcade?.setMatchConfig(cfg);
+    if (online.connected && online.isHost) online.setRoomConfig(cfg);
+  });
+});
+
+function runSyncedCountdown(gameId, cfg) {
+  if (cfg) applyMatchConfigUI(cfg);
   const meta = arcade.select(gameId);
   $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
   $('onlineGameSelect').value = meta.id;
@@ -198,10 +223,14 @@ online.onRoomGame = gameId => {
   toast(`El anfitrión seleccionó: ${meta.title}`);
 };
 
+online.onRoomConfig = cfg => {
+  applyMatchConfigUI(cfg);
+};
+
 online.onMatchStart = msg => {
   if (!arcade) return;
   toast('¡El anfitrión inició la partida para todos!');
-  runSyncedCountdown(msg.gameId);
+  runSyncedCountdown(msg.gameId, msg.config);
 };
 
 // Poblar selector de juego de la sala
@@ -219,7 +248,7 @@ $('onlineGameSelect').addEventListener('change', e => {
 
 $('btnOnlineStartAll').addEventListener('click', () => {
   if (online.connected && online.isHost) {
-    online.startMatchForAll($('onlineGameSelect').value);
+    online.startMatchForAll($('onlineGameSelect').value, readMatchConfigUI());
   }
 });
 
@@ -247,20 +276,21 @@ if (urlSala) {
 let activeGenre = 'all';
 let searchTerm = '';
 
-arcade = new ArcadeManager($('gameCanvas'), $('webglContainer'), hud => {
+arcade = new ArcadeManager($('gameCanvas'), $('webglContainer'), $('webglHud'), hud => {
   $('gameTitlePill').textContent = hud.title;
   $('gameScore').textContent = String(hud.score);
   $('gameHigh').textContent = String(hud.high);
   $('gameMeta').textContent = hud.meta;
   const hiEl = document.querySelector(`[data-hi-id="${hud.id}"]`);
   if (hiEl) hiEl.textContent = `RÉCORD ${hud.high}`;
-}, online);
+}, online, matchConfig);
 
 function renderCatalog() {
   const grid = $('catalogGrid');
   const q = searchTerm.toLowerCase();
   const list = GAME_CATALOG.filter(g => {
-    const matchGenre = activeGenre === 'all' || (activeGenre === 'online' ? g.online : g.genre === activeGenre);
+    const matchGenre = activeGenre === 'all'
+      || (activeGenre === 'online' ? g.online : activeGenre === '3d' ? g.is3D : g.genre === activeGenre);
     const matchText = !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.genre.toLowerCase().includes(q);
     return matchGenre && matchText;
   });
@@ -311,7 +341,7 @@ $('btnGameSfx').addEventListener('click', () => {
 });
 
 $('btnGameStart').addEventListener('click', () => {
-  if (online.connected && online.isHost) online.startMatchForAll(arcade.activeMeta.id);
+  if (online.connected && online.isHost) online.startMatchForAll(arcade.activeMeta.id, readMatchConfigUI());
   else arcade.start();
 });
 $('btnGamePause').addEventListener('click', () => arcade.pause());

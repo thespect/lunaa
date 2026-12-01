@@ -1,4 +1,4 @@
-const CACHE = 'lunaa-three-v6';
+const CACHE = 'lunaa-three-v7';
 const FILES = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const FILES = [
   './multiplayer.js',
   './games.js',
   './games-sfx.js',
+  './games-three-models.js',
   './games-three.js',
   './games-3d.js',
   './games-action.js',

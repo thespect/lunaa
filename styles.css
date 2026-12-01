@@ -609,6 +609,45 @@ canvas.game-canvas {
   height: 100% !important;
 }
 
+.webgl-hud {
+  position: absolute;
+  inset: 36px 0 0 0;
+  width: 100%;
+  height: calc(100% - 36px);
+  pointer-events: none;
+  z-index: 8;
+}
+
+.match-config {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--surface-2);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.match-config label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.match-config select {
+  background: var(--bg);
+  color: var(--text);
+  border: var(--bw) solid var(--border-strong);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
 .countdown-overlay {
   position: absolute;
   inset: 36px 0 0 0;

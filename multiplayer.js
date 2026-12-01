@@ -17,9 +17,11 @@ export class OnlineManager {
     this.status = 'Desconectado';
     this.connected = false;
     this.roomGame = 'kart';
+    this.roomConfig = { players: 4, laps: 3, timeLimit: 0 };
     this.bc = null;
     this.onGameEvent = null;
     this.onRoomGame = null;
+    this.onRoomConfig = null;
     this.onMatchStart = null;
     this.lastSend = 0;
   }
@@ -234,6 +236,10 @@ export class OnlineManager {
         this.roomGame = msg.roomGame;
         this.onRoomGame?.(msg.roomGame);
       }
+      if (msg.roomConfig) {
+        this.roomConfig = { ...this.roomConfig, ...msg.roomConfig };
+        this.onRoomConfig?.(this.roomConfig);
+      }
       this.emit();
       return;
     }
@@ -243,8 +249,18 @@ export class OnlineManager {
       this.emit();
       return;
     }
+    if (msg.type === 'room_config' && msg.config) {
+      this.roomConfig = { ...this.roomConfig, ...msg.config };
+      this.onRoomConfig?.(this.roomConfig);
+      this.emit();
+      return;
+    }
     if (msg.type === 'room_start' && msg.gameId) {
       this.roomGame = msg.gameId;
+      if (msg.config) {
+        this.roomConfig = { ...this.roomConfig, ...msg.config };
+        this.onRoomConfig?.(this.roomConfig);
+      }
       this.onMatchStart?.(msg);
       this.emit();
       return;
@@ -274,10 +290,19 @@ export class OnlineManager {
     }
   }
 
-  startMatchForAll(gameId) {
+  setRoomConfig(cfg) {
+    this.roomConfig = { ...this.roomConfig, ...cfg };
+    if (this.connected && this.isHost) {
+      this.broadcast({ type: 'room_config', config: this.roomConfig });
+      this.emit();
+    }
+  }
+
+  startMatchForAll(gameId, cfg) {
     const g = gameId || this.roomGame || 'kart';
     this.roomGame = g;
-    const payload = { type: 'room_start', gameId: g, seed: Math.floor(Math.random() * 99999) };
+    if (cfg) this.roomConfig = { ...this.roomConfig, ...cfg };
+    const payload = { type: 'room_start', gameId: g, config: this.roomConfig, seed: Math.floor(Math.random() * 99999) };
     if (this.connected && this.isHost) {
       this.broadcast(payload);
     }
@@ -286,7 +311,7 @@ export class OnlineManager {
 
   broadcastRoster() {
     const list = [...this.players.values()].map(({ id, name, slot, game, score }) => ({ id, name, slot, game, score }));
-    this.broadcast({ type: 'roster', players: list, roomGame: this.roomGame });
+    this.broadcast({ type: 'roster', players: list, roomGame: this.roomGame, roomConfig: this.roomConfig });
   }
 
   relayExcept(msg, excludeId) {
