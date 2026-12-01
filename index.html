@@ -49,16 +49,15 @@
   </nav>
 
   <main class="dashboard">
-    <!-- ARCADE: LUNA BROS (tipo Mario) & SNAKE -->
+    <!-- ARCADE: CATÁLOGO DE 20 JUEGOS MONOCROMÁTICOS -->
     <section class="card span-12" data-section="games">
       <div class="card-head">
         <div class="card-title-group">
-          <h2>Arcade Monocromático · Luna Bros & Snake</h2>
-          <p>Juegos retro en Canvas con soporte para teclado, botones táctiles y control opcional por giroscopio/acelerómetro.</p>
+          <h2>Consola Arcade · Catálogo de 20 Juegos</h2>
+          <p>20 títulos jugables en Canvas con audio retro sintetizado, récords guardados, soporte táctil y sensores opcionales.</p>
         </div>
         <div class="controls">
-          <button type="button" id="btnGameMario" class="small">Luna Bros</button>
-          <button type="button" id="btnGameSnake" class="secondary small">Snake</button>
+          <button type="button" id="btnGameSfx" class="ghost small">Audio: ON</button>
           <span class="pill live" id="gameTitlePill">LUNA BROS</span>
         </div>
       </div>
@@ -82,26 +81,34 @@
 
           <button type="button" id="btnGameSensor" class="ghost small">Control por sensores: OFF</button>
 
-          <!-- Controles táctiles para Luna Bros -->
-          <div id="padMario" class="platformer-pad" aria-label="Controles de plataforma">
-            <button type="button" id="mLeft" class="secondary">←</button>
-            <button type="button" id="mRight" class="secondary">→</button>
-            <button type="button" id="mJump">SALTAR</button>
+          <!-- Controles táctiles universales -->
+          <div class="dpad-wrap" aria-label="Cruceta de dirección">
+            <button type="button" id="padUp" class="secondary dpad-up">↑</button>
+            <button type="button" id="padLeft" class="secondary dpad-left">←</button>
+            <button type="button" id="padDown" class="secondary dpad-down">↓</button>
+            <button type="button" id="padRight" class="secondary dpad-right">→</button>
           </div>
-
-          <!-- Controles táctiles para Snake -->
-          <div id="padSnake" class="dpad-wrap" style="display:none" aria-label="Controles de Snake">
-            <button type="button" id="sUp" class="secondary dpad-up">↑</button>
-            <button type="button" id="sLeft" class="secondary dpad-left">←</button>
-            <button type="button" id="sDown" class="secondary dpad-down">↓</button>
-            <button type="button" id="sRight" class="secondary dpad-right">→</button>
-          </div>
+          <button type="button" id="padAction">ACCIÓN / SALTAR / DISPARAR</button>
 
           <p class="note" id="gameHelp">
-            <strong>Luna Bros:</strong> Flechas / WASD para correr, Espacio / ↑ para saltar. Golpea bloques «?», recoge monedas, aplasta enemigos desde arriba y llega a la bandera.
+            <strong>Luna Bros:</strong> Flechas/WASD para correr · Espacio/↑ para saltar. Aplasta enemigos y llega a la bandera.
           </p>
         </div>
       </div>
+
+      <div class="catalog-toolbar">
+        <div class="catalog-filters" id="catalogFilters">
+          <button type="button" class="small" data-genre="all">Todos (20)</button>
+          <button type="button" class="secondary small" data-genre="Acción">Acción</button>
+          <button type="button" class="secondary small" data-genre="Arcade">Arcade</button>
+          <button type="button" class="secondary small" data-genre="Puzzle">Puzzle</button>
+          <button type="button" class="secondary small" data-genre="Reflejos">Reflejos</button>
+          <button type="button" class="secondary small" data-genre="Estrategia">Estrategia</button>
+        </div>
+        <input id="catalogSearch" class="input" type="search" placeholder="Filtrar juegos…" style="max-width:220px" autocomplete="off">
+      </div>
+
+      <div class="catalog-grid" id="catalogGrid"></div>
     </section>
 
     <!-- METEOROLOGÍA EN TIEMPO REAL -->

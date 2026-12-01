@@ -7,7 +7,7 @@ import {
   askLunaAI,
   degToCardinal
 } from './ai-engine.js';
-import { ArcadeManager } from './games.js';
+import { ArcadeManager, GAME_CATALOG, sfx, loadHi } from './games.js';
 import { fetchWeather, searchCity, weatherSVG, drawHourlyChart } from './weather.js';
 
 const $ = id => document.getElementById(id);
@@ -134,28 +134,70 @@ tabButtons.forEach(btn => {
   });
 });
 
-// ===== Arcade (Luna Bros + Snake) =====
+// ===== Arcade (Catálogo de 20 Juegos) =====
+let activeGenre = 'all';
+let searchTerm = '';
+
 const arcade = new ArcadeManager($('gameCanvas'), hud => {
   $('gameTitlePill').textContent = hud.title;
   $('gameScore').textContent = String(hud.score);
   $('gameHigh').textContent = String(hud.high);
   $('gameMeta').textContent = hud.meta;
+  const hiEl = document.querySelector(`[data-hi-id="${hud.id}"]`);
+  if (hiEl) hiEl.textContent = `RÉCORD ${hud.high}`;
 });
 
-function selectGameUI(key) {
-  arcade.select(key);
-  const isMario = key === 'mario';
-  $('btnGameMario').className = isMario ? 'small' : 'secondary small';
-  $('btnGameSnake').className = !isMario ? 'small' : 'secondary small';
-  $('padMario').style.display = isMario ? 'grid' : 'none';
-  $('padSnake').style.display = !isMario ? 'grid' : 'none';
-  $('gameHelp').innerHTML = isMario
-    ? '<strong>Luna Bros:</strong> Flechas / WASD para correr, Espacio / ↑ para saltar. Golpea bloques «?», recoge monedas, aplasta enemigos desde arriba y llega a la bandera.'
-    : '<strong>Snake:</strong> Flechas / WASD o D-Pad para girar. Evita las paredes y tu propia cola. Activa control por sensores para dirigir inclinando el móvil.';
+function renderCatalog() {
+  const grid = $('catalogGrid');
+  const q = searchTerm.toLowerCase();
+  const list = GAME_CATALOG.filter(g => {
+    const matchGenre = activeGenre === 'all' || g.genre === activeGenre;
+    const matchText = !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.genre.toLowerCase().includes(q);
+    return matchGenre && matchText;
+  });
+
+  grid.innerHTML = list.map(g => `
+    <button type="button" class="cart-card ${arcade.activeMeta.id === g.id ? 'active' : ''}" data-game-id="${g.id}">
+      <div class="cart-top"><span>#${g.num}</span><span>${g.genre.toUpperCase()}</span></div>
+      <div class="cart-title">${g.title}</div>
+      <div class="cart-desc">${g.desc}</div>
+      <div class="cart-hi" data-hi-id="${g.id}">RÉCORD ${loadHi(g.id)}</div>
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('.cart-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const meta = arcade.select(card.dataset.gameId);
+      $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
+      renderCatalog();
+      $('gameCanvas').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
 }
 
-$('btnGameMario').addEventListener('click', () => selectGameUI('mario'));
-$('btnGameSnake').addEventListener('click', () => selectGameUI('snake'));
+document.querySelectorAll('#catalogFilters button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeGenre = btn.dataset.genre;
+    document.querySelectorAll('#catalogFilters button').forEach(b => {
+      b.className = b === btn ? 'small' : 'secondary small';
+    });
+    renderCatalog();
+  });
+});
+
+$('catalogSearch').addEventListener('input', e => {
+  searchTerm = e.target.value.trim();
+  renderCatalog();
+});
+
+$('btnGameSfx').textContent = `Audio: ${sfx.enabled ? 'ON' : 'OFF'}`;
+$('btnGameSfx').addEventListener('click', () => {
+  sfx.enabled = !sfx.enabled;
+  try { localStorage.setItem('lunaa_sfx', sfx.enabled ? 'on' : 'off'); } catch {}
+  $('btnGameSfx').textContent = `Audio: ${sfx.enabled ? 'ON' : 'OFF'}`;
+  if (sfx.enabled) sfx.coin();
+});
+
 $('btnGameStart').addEventListener('click', () => arcade.start());
 $('btnGamePause').addEventListener('click', () => arcade.pause());
 $('btnGameReset').addEventListener('click', () => arcade.reset());
@@ -163,23 +205,21 @@ $('btnGameReset').addEventListener('click', () => arcade.reset());
 $('btnGameSensor').addEventListener('click', () => {
   arcade.sensorControl = !arcade.sensorControl;
   $('btnGameSensor').textContent = `Control por sensores: ${arcade.sensorControl ? 'ON' : 'OFF'}`;
-  toast(arcade.sensorControl ? 'Control por inclinación/sacudida activado.' : 'Control por sensores desactivado.');
+  toast(arcade.sensorControl ? 'Control por sensores activado.' : 'Control por sensores desactivado.');
 });
 
-// Controles táctiles Luna Bros
-function bindHold(el, onDown, onUp) {
-  el.addEventListener('pointerdown', e => { e.preventDefault(); onDown(); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, onUp));
+// Controles táctiles universales
+function bindHold(el, act) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); arcade.action(act, true); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => arcade.action(act, false)));
 }
-bindHold($('mLeft'), () => { arcade.games.mario.keys.left = true; if (!arcade.games.mario.running) arcade.start(); }, () => { arcade.games.mario.keys.left = false; });
-bindHold($('mRight'), () => { arcade.games.mario.keys.right = true; if (!arcade.games.mario.running) arcade.start(); }, () => { arcade.games.mario.keys.right = false; });
-bindHold($('mJump'), () => { arcade.games.mario.keys.jump = true; arcade.games.mario.triggerJump(); }, () => { arcade.games.mario.keys.jump = false; });
+bindHold($('padUp'), 'up');
+bindHold($('padDown'), 'down');
+bindHold($('padLeft'), 'left');
+bindHold($('padRight'), 'right');
+bindHold($('padAction'), 'action');
 
-// Controles táctiles Snake
-$('sUp').addEventListener('click', () => arcade.games.snake.setDir(0, -1));
-$('sDown').addEventListener('click', () => arcade.games.snake.setDir(0, 1));
-$('sLeft').addEventListener('click', () => arcade.games.snake.setDir(-1, 0));
-$('sRight').addEventListener('click', () => arcade.games.snake.setDir(1, 0));
+renderCatalog();
 
 // ===== Meteorología (Open-Meteo) =====
 async function loadWeather(lat, lon, label) {
