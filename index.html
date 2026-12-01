@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#008c79"><link rel="manifest" href="manifest.webmanifest">
+<title>Laboratorio PWA · Ubicación y movimiento</title>
+<style>
+:root{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#193431;background:#f3f7f6}*{box-sizing:border-box}body{margin:0}header{background:#007f72;color:white;padding:26px 6%}h1{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}header p{margin:0;max-width:760px}main{max-width:960px;margin:24px auto;padding:0 16px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(295px,1fr))}.card{background:white;border-radius:16px;padding:22px;box-shadow:0 3px 15px #1233}h2{margin:0 0 10px;color:#007f72}button{background:#008c79;color:white;border:0;border-radius:8px;padding:11px 15px;margin:6px 6px 6px 0;cursor:pointer;font-size:15px}button.secondary{background:#405a58}button:disabled{opacity:.45;cursor:not-allowed}.value{font-weight:700;font-variant-numeric:tabular-nums}.status{font-size:14px;background:#edf6f3;border-radius:8px;padding:10px;min-height:41px}dl{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}dt{color:#45615e}dd{margin:0;text-align:right}.note{font-size:13px;color:#42605b}footer{max-width:950px;margin:0 auto 25px;padding:10px 20px;color:#526d68}
+</style></head><body>
+<header><h1>Laboratorio de sensores en PWA</h1><p>Ubicación geográfica y aceleración desde el navegador. Los datos se leen localmente y no se transmiten a ningún servidor.</p></header>
+<main>
+<section class="card"><h2>1. Geolocalización</h2><p>Solicita una lectura puntual de la ubicación.</p><button id="loc">Obtener ubicación</button><div class="status" id="locStatus" role="status">Aún no se ha solicitado.</div><dl><dt>Latitud</dt><dd class="value" id="lat">—</dd><dt>Longitud</dt><dd class="value" id="lon">—</dd><dt>Precisión estimada</dt><dd class="value" id="accuracy">—</dd></dl><p class="note">La precisión es aproximada, en metros; no garantiza exactitud GPS.</p></section>
+<section class="card"><h2>2. Movimiento</h2><p>Inicia y detén lecturas del acelerómetro cuando estén disponibles.</p><button id="start">Iniciar sensor</button><button id="stop" class="secondary" disabled>Detener</button><div class="status" id="motionStatus" role="status">Sensor inactivo.</div><dl><dt>Eje X</dt><dd class="value" id="x">—</dd><dt>Eje Y</dt><dd class="value" id="y">—</dd><dt>Eje Z</dt><dd class="value" id="z">—</dd><dt>Origen</dt><dd class="value" id="source">—</dd></dl><p class="note">Los valores se expresan en m/s². Se prefiere accelerationIncludingGravity si está disponible; puede incluir aproximadamente 9.8 m/s² de gravedad en reposo. No se registran datos.</p></section>
+<section class="card"><h2>3. Diagnóstico</h2><dl><dt>Contexto seguro</dt><dd id="secure">—</dd><dt>Geolocation API</dt><dd id="geoSupport">—</dd><dt>DeviceMotion</dt><dd id="motionSupport">—</dd></dl><p class="note">Publica en HTTPS para probar en un móvil. localhost también se considera contexto seguro en navegadores compatibles. Es posible que algunos dispositivos o navegadores no expongan sensores.</p></section>
+<section class="card"><h2>4. Evidencias</h2><p>En tu reporte registra dispositivo, navegador, fecha, estado del permiso, lectura obtenida y capturas de pantalla.</p><button id="sim" class="secondary">Simular UI (sin sensor)</button><p class="note">La simulación solo verifica la interfaz; NO acredita acceso real al acelerómetro.</p></section>
+</main><footer>Práctica académica · Acceso voluntario y temporal a capacidades nativas.</footer>
+<script>
+const $=id=>document.getElementById(id);let listening=false,received=false,timeoutId=null;
+$('secure').textContent=window.isSecureContext?'Sí':'No';$('geoSupport').textContent=('geolocation' in navigator)?'Disponible':'No disponible';$('motionSupport').textContent=('DeviceMotionEvent' in window)?'Interfaz disponible':'No disponible';
+$('loc').addEventListener('click',()=>{
+ if(!navigator.geolocation){$('locStatus').textContent='Este navegador no ofrece Geolocation API.';return;}
+ $('locStatus').textContent='Solicitando permiso y ubicación…';
+ navigator.geolocation.getCurrentPosition(p=>{
+  $('lat').textContent=p.coords.latitude.toFixed(6);$('lon').textContent=p.coords.longitude.toFixed(6);$('accuracy').textContent=Math.round(p.coords.accuracy)+' m';$('locStatus').textContent='Ubicación recibida. No se ha enviado a servidores.';
+ },e=>{$('locStatus').textContent='Error '+e.code+': '+({1:'permiso denegado',2:'ubicación no disponible',3:'se agotó el tiempo'}[e.code]||e.message);},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+});
+function show(x,y,z,origin){$('x').textContent=x?.toFixed(2)??'—';$('y').textContent=y?.toFixed(2)??'—';$('z').textContent=z?.toFixed(2)??'—';$('source').textContent=origin;}
+function onMotion(e){const a=e.accelerationIncludingGravity||e.acceleration;if(!a||[a.x,a.y,a.z].every(v=>v==null))return;received=true;show(a.x,a.y,a.z,e.accelerationIncludingGravity?'Sensor con gravedad':'Sensor sin gravedad');$('motionStatus').textContent='Lecturas reales de movimiento en curso.';}
+function stop(){window.removeEventListener('devicemotion',onMotion);clearTimeout(timeoutId);listening=false;$('stop').disabled=true;$('start').disabled=false;if(received)$('motionStatus').textContent='Sensor detenido.';}
+$('stop').addEventListener('click',stop);
+$('start').addEventListener('click',async()=>{
+ if(!window.isSecureContext){$('motionStatus').textContent='Se requiere HTTPS o localhost.';return;}
+ if(!('DeviceMotionEvent' in window)){$('motionStatus').textContent='DeviceMotionEvent no disponible.';return;}
+ try{
+  if(typeof DeviceMotionEvent.requestPermission==='function'){
+   const permission=await DeviceMotionEvent.requestPermission();
+   if(permission!=='granted'){$('motionStatus').textContent='Permiso de movimiento no concedido.';return;}
+  }
+  received=false;listening=true;$('start').disabled=true;$('stop').disabled=false;$('motionStatus').textContent='Esperando datos del sensor…';
+  window.addEventListener('devicemotion',onMotion);
+  timeoutId=setTimeout(()=>{if(!received&&listening)$('motionStatus').textContent='No llegan eventos. Prueba en móvil compatible y revisa permisos del sistema.';},6500);
+ }catch(err){$('motionStatus').textContent='No fue posible activar el sensor: '+err.message;stop();}
+});
+$('sim').addEventListener('click',()=>{stop();show(0.35,-0.65,9.81,'SIMULADO (no sensor)');$('motionStatus').textContent='Modo de demostración visual. No representa lecturas reales.';});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
