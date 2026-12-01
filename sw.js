@@ -1,4 +1,4 @@
-const CACHE = 'lunaa-mono-v4';
+const CACHE = 'lunaa-mono-v5';
 const FILES = [
   './',
   './index.html',
@@ -6,8 +6,10 @@ const FILES = [
   './app.js',
   './ai-engine.js',
   './weather.js',
+  './multiplayer.js',
   './games.js',
   './games-sfx.js',
+  './games-3d.js',
   './games-action.js',
   './games-arcade.js',
   './games-puzzle.js',

@@ -728,6 +728,62 @@ canvas.game-canvas {
   opacity: 0.78;
 }
 
+/* Lobby Multijugador Online (2-4 Jugadores) */
+.online-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: var(--bw) solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.online-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.online-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .online-slots { grid-template-columns: repeat(2, 1fr); }
+}
+
+.slot-box {
+  border: var(--bw) dashed var(--border-strong);
+  border-radius: 4px;
+  padding: 7px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.slot-box.filled {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tag-online {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
 /* Canvas Charts & Visualizers */
 .viz-box {
   position: relative;

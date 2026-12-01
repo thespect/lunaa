@@ -8,6 +8,7 @@ import {
   degToCardinal
 } from './ai-engine.js';
 import { ArcadeManager, GAME_CATALOG, sfx, loadHi } from './games.js';
+import { OnlineManager } from './multiplayer.js';
 import { fetchWeather, searchCity, weatherSVG, drawHourlyChart } from './weather.js';
 
 const $ = id => document.getElementById(id);
@@ -134,7 +135,47 @@ tabButtons.forEach(btn => {
   });
 });
 
-// ===== Arcade (Catálogo de 20 Juegos) =====
+// ===== Multijugador Online P2P (2-4 Jugadores) =====
+const online = new OnlineManager(info => {
+  const pill = $('onlineStatusPill');
+  pill.textContent = info.connected ? `${info.status} (${info.players.length}/4)` : info.status;
+  pill.className = info.connected ? 'pill live' : 'pill';
+  $('btnOnlineCopy').disabled = !info.connected || !info.roomCode;
+  $('btnOnlineLeave').disabled = !info.connected;
+
+  const slotsEl = $('onlineSlots');
+  const html = [0, 1, 2, 3].map(slot => {
+    const p = info.players.find(x => x.slot === slot);
+    if (p) {
+      const me = p.slot === info.mySlot ? ' (TÚ)' : '';
+      return `<div class="slot-box filled"><span>P${slot + 1} · ${p.name}${me}</span><span>EN SALA</span></div>`;
+    }
+    return `<div class="slot-box"><span>P${slot + 1}</span><span>Libre</span></div>`;
+  }).join('');
+  slotsEl.innerHTML = html;
+});
+
+$('onlineNick').value = online.myName;
+$('onlineNick').addEventListener('change', e => online.setName(e.target.value));
+$('btnOnlinePublic').addEventListener('click', () => { online.setName($('onlineNick').value); online.joinPublic(); toast('Conectando a Sala Pública (2-4P)…'); });
+$('btnOnlineCreate').addEventListener('click', () => { online.setName($('onlineNick').value); online.createPrivate(); });
+$('btnOnlineJoin').addEventListener('click', () => { online.setName($('onlineNick').value); online.joinPrivate($('onlineCode').value); });
+$('btnOnlineLeave').addEventListener('click', () => { online.disconnect(); toast('Saliste de la sala online.'); });
+$('btnOnlineCopy').addEventListener('click', async () => {
+  if (!online.roomCode) return;
+  const url = `${location.origin}${location.pathname}?sala=${encodeURIComponent(online.roomCode)}`;
+  await navigator.clipboard?.writeText(url).catch(() => {});
+  toast(`Enlace copiado (Sala ${online.roomCode})`);
+});
+
+// Auto-unirse si viene ?sala=XXXX en la URL
+const urlSala = new URLSearchParams(location.search).get('sala');
+if (urlSala) {
+  if (urlSala.toUpperCase() === 'PUBLICA') online.joinPublic();
+  else { $('onlineCode').value = urlSala.toUpperCase(); online.joinPrivate(urlSala); }
+}
+
+// ===== Arcade (Catálogo de 24 Juegos) =====
 let activeGenre = 'all';
 let searchTerm = '';
 
@@ -145,20 +186,20 @@ const arcade = new ArcadeManager($('gameCanvas'), hud => {
   $('gameMeta').textContent = hud.meta;
   const hiEl = document.querySelector(`[data-hi-id="${hud.id}"]`);
   if (hiEl) hiEl.textContent = `RÉCORD ${hud.high}`;
-});
+}, online);
 
 function renderCatalog() {
   const grid = $('catalogGrid');
   const q = searchTerm.toLowerCase();
   const list = GAME_CATALOG.filter(g => {
-    const matchGenre = activeGenre === 'all' || g.genre === activeGenre;
+    const matchGenre = activeGenre === 'all' || (activeGenre === 'online' ? g.online : g.genre === activeGenre);
     const matchText = !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.genre.toLowerCase().includes(q);
     return matchGenre && matchText;
   });
 
   grid.innerHTML = list.map(g => `
     <button type="button" class="cart-card ${arcade.activeMeta.id === g.id ? 'active' : ''}" data-game-id="${g.id}">
-      <div class="cart-top"><span>#${g.num}</span><span>${g.genre.toUpperCase()}</span></div>
+      <div class="cart-top"><span>#${g.num}</span><span>${g.online ? '<span class="tag-online">2-4P ONLINE</span>' : g.genre.toUpperCase()}</span></div>
       <div class="cart-title">${g.title}</div>
       <div class="cart-desc">${g.desc}</div>
       <div class="cart-hi" data-hi-id="${g.id}">RÉCORD ${loadHi(g.id)}</div>

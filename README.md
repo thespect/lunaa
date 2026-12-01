@@ -1,30 +1,15 @@
-# LUNAA 3.0 · Sensores, Clima & Consola Arcade (20 Juegos)
+# LUNAA 3.0 · Sensores, Clima & Consola Arcade (24 Juegos + Online 2–4P)
 
-PWA de diseño **monocromático editorial** con 4 temas (`Oscuro`, `Claro`, `Papel / E-Ink` y `Alto Contraste`), navegación dinámica por secciones, **catálogo de 20 juegos retro en Canvas** con audio Web Audio sintetizado, meteorología en tiempo real y telemetría de sensores con IA local.
+PWA de diseño **monocromático editorial** con 4 temas (`Oscuro`, `Claro`, `Papel / E-Ink` y `Alto Contraste`), navegación dinámica, **catálogo de 24 juegos** (incluyendo motores pseudo-3D y multijugador online P2P de 2 a 4 jugadores), meteorología en vivo y telemetría de sensores con IA local.
 
-## Catálogo de 20 Juegos (`games.js`)
-1. **Luna Bros** (Plataformas estilo Mario Bros)
-2. **Snake Neo** (Fruta bonus, obstáculos y giroscopio)
-3. **Space Invaders** (Oleadas, escudos destructibles y UFO)
-4. **Asteroids Vector** (Física vectorial 360° y asteroides divisibles)
-5. **Breakout DX** (Bloques blindados y power-ups)
-6. **Flappy Luna** (Vuelo preciso con medallas)
-7. **Dino Horizon** (Runner infinito con agachado y aves)
-8. **Pong AI** (Partido contra IA adaptativa)
-9. **Tetris Mono** (7 piezas, ghost piece y caída rápida)
-10. **Pac-Maze** (Laberinto con 3 fantasmas y power-pellets)
-11. **Frog Crossing** (Tráfico y troncos en río)
-12. **Lunar Lander** (Alunizaje con gravedad, inercia y combustible)
-13. **Missile Defense** (Interceptores antiaéreos por click/tap)
-14. **Dodge Storm** (Bullet-hell con dash invulnerable)
-15. **2048 Mono** (Puzzle deslizante 4×4)
-16. **Buscaminas** (Tablero 12×9 con modo bandera)
-17. **Conecta 4 IA** (Tablero 7×6 contra IA táctica)
-18. **Memoria Matrix** (Secuencia visual y tonal 4×4)
-19. **Othello IA** (Reversi 8×8 contra IA posicional)
-20. **Reflejo Cronos** (Entrenador de puntería y reacción en ms)
+## Juegos Destacados 3D & Multijugador Online (`games-3d.js` + `multiplayer.js`)
+1. **Luna Kart 3D (Online 2–4P)**: Carreras pseudo-3D estilo Mario Kart con curvas, colinas, derrape con mini-turbo, paneles boost, cajas de ítems `?` (`TURBO`, `ESCUDO`, `CAPARAZÓN`), velocímetro, minimapa y rivales humanos en línea o bots.
+2. **Cyber Arena 4P (Online 2–4P)**: Combate táctico de mechs para 2 a 4 jugadores en línea (o bots) con disparos que rebotan en muros y marcador en vivo.
+3. **Tunnel Rush 3D**: Túnel 3D en perspectiva a alta velocidad con anillos giratorios y control por teclado o giroscopio.
+4. **Tower Siege**: Tower Defense táctico con 3 torres (`Cañón`, `Láser`, `Hielo`), oleadas y jefes.
 
-## Otros módulos
-- **Meteorología (`weather.js`)**: datos en vivo vía Open-Meteo, búsqueda de ciudad o GPS, gráfica horaria 12 h y pronóstico de 5 días.
-- **Sensores & Osciloscopio (`app.js`)**: geolocalización + mapa, acelerómetro con osciloscopio 60fps, giroscopio/brújula y simulador.
-- **IA Local & Evidencias (`ai-engine.js`)**: clasificador de actividad, asistente consultable (con opción BYOK Gemini/OpenAI), grabador y exportación JSON/CSV/Reporte.
+## Multijugador Online sin servidor propio (`multiplayer.js`)
+- Usa **WebRTC P2P (PeerJS)** para jugar por internet entre 2, 3 o 4 personas que entren a la página (con **Sala Pública** automática o **Salas Privadas** por código y enlace `?sala=XXXX`), más sincronización instantánea entre pestañas locales vía `BroadcastChannel`.
+
+## Otros 20 Clásicos incluidos (`games-action.js`, `games-arcade.js`, `games-puzzle.js`)
+Luna Bros · Snake Neo · Space Invaders · Asteroids Vector · Breakout DX · Flappy Luna · Dino Horizon · Pong AI · Tetris Mono · Pac-Maze · Frog Crossing · Lunar Lander · Missile Defense · Dodge Storm · 2048 Mono · Buscaminas · Conecta 4 IA · Memoria Matrix · Othello IA · Reflejo Cronos.
