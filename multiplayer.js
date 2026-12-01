@@ -16,8 +16,11 @@ export class OnlineManager {
     this.players = new Map(); // id -> { id, name, slot, game, score, state, ts }
     this.status = 'Desconectado';
     this.connected = false;
+    this.roomGame = 'kart';
     this.bc = null;
     this.onGameEvent = null;
+    this.onRoomGame = null;
+    this.onMatchStart = null;
     this.lastSend = 0;
   }
 
@@ -227,6 +230,22 @@ export class OnlineManager {
         if (p.id === this.myId) this.mySlot = p.slot;
       }
       this.players = next;
+      if (msg.roomGame && msg.roomGame !== this.roomGame) {
+        this.roomGame = msg.roomGame;
+        this.onRoomGame?.(msg.roomGame);
+      }
+      this.emit();
+      return;
+    }
+    if (msg.type === 'room_game' && msg.gameId) {
+      this.roomGame = msg.gameId;
+      this.onRoomGame?.(msg.gameId);
+      this.emit();
+      return;
+    }
+    if (msg.type === 'room_start' && msg.gameId) {
+      this.roomGame = msg.gameId;
+      this.onMatchStart?.(msg);
       this.emit();
       return;
     }
@@ -247,9 +266,27 @@ export class OnlineManager {
     }
   }
 
+  setRoomGame(gameId) {
+    this.roomGame = gameId;
+    if (this.connected && this.isHost) {
+      this.broadcast({ type: 'room_game', gameId });
+      this.emit();
+    }
+  }
+
+  startMatchForAll(gameId) {
+    const g = gameId || this.roomGame || 'kart';
+    this.roomGame = g;
+    const payload = { type: 'room_start', gameId: g, seed: Math.floor(Math.random() * 99999) };
+    if (this.connected && this.isHost) {
+      this.broadcast(payload);
+    }
+    this.onMatchStart?.(payload);
+  }
+
   broadcastRoster() {
     const list = [...this.players.values()].map(({ id, name, slot, game, score }) => ({ id, name, slot, game, score }));
-    this.broadcast({ type: 'roster', players: list });
+    this.broadcast({ type: 'roster', players: list, roomGame: this.roomGame });
   }
 
   relayExcept(msg, excludeId) {
@@ -293,6 +330,7 @@ export class OnlineManager {
       connected: this.connected,
       isHost: this.isHost,
       roomCode: this.roomCode,
+      roomGame: this.roomGame,
       status: this.status,
       mySlot: this.mySlot,
       players: this.getRoster()

@@ -82,6 +82,14 @@
           <div class="slot-box"><span>P3</span><span>Libre</span></div>
           <div class="slot-box"><span>P4</span><span>Libre</span></div>
         </div>
+        <div class="host-controls" id="onlineHostBar">
+          <div class="controls">
+            <label for="onlineGameSelect" style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted)">JUEGO DE SALA:</label>
+            <select id="onlineGameSelect" class="input" style="min-width:190px;padding:6px 10px"></select>
+            <button type="button" id="btnOnlineStartAll" class="small">Iniciar Partida (Todos)</button>
+          </div>
+          <span class="note" id="onlineHostHint">Como anfitrión, al iniciar arranca el juego para los 2–4 jugadores a la vez.</span>
+        </div>
       </div>
 
       <div class="game-shell">
@@ -91,7 +99,9 @@
             <span>RÉCORD: <strong id="gameHigh">0</strong></span>
             <span id="gameMeta">VUELTA 1/3 · 1°/4</span>
           </div>
-          <canvas id="gameCanvas" class="game-canvas"></canvas>
+          <div id="webglContainer" class="webgl-stage"></div>
+          <canvas id="gameCanvas" class="game-canvas" style="display:none"></canvas>
+          <div id="gameCountdown" class="countdown-overlay" aria-live="assertive">3</div>
         </div>
 
         <div class="game-sidebar">

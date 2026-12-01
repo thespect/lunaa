@@ -136,6 +136,30 @@ tabButtons.forEach(btn => {
 });
 
 // ===== Multijugador Online P2P (2-4 Jugadores) =====
+let arcade = null;
+
+function runSyncedCountdown(gameId) {
+  const meta = arcade.select(gameId);
+  $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
+  $('onlineGameSelect').value = meta.id;
+  renderCatalog();
+  arcade.reset();
+
+  const overlay = $('gameCountdown');
+  const steps = ['3', '2', '1', '¡YA!'];
+  overlay.classList.add('show');
+  steps.forEach((txt, idx) => {
+    setTimeout(() => {
+      overlay.textContent = txt;
+      if (idx < 3) sfx.step(); else sfx.clear();
+      if (idx === steps.length - 1) {
+        arcade.start();
+        setTimeout(() => overlay.classList.remove('show'), 450);
+      }
+    }, idx * 750);
+  });
+}
+
 const online = new OnlineManager(info => {
   const pill = $('onlineStatusPill');
   pill.textContent = info.connected ? `${info.status} (${info.players.length}/4)` : info.status;
@@ -143,16 +167,60 @@ const online = new OnlineManager(info => {
   $('btnOnlineCopy').disabled = !info.connected || !info.roomCode;
   $('btnOnlineLeave').disabled = !info.connected;
 
+  const hostBar = $('onlineHostBar');
+  hostBar.classList.toggle('visible', info.connected);
+  $('onlineGameSelect').disabled = !info.isHost;
+  $('btnOnlineStartAll').disabled = !info.isHost;
+  $('onlineGameSelect').value = info.roomGame || 'kart';
+  $('onlineHostHint').textContent = info.isHost
+    ? 'Eres el anfitrión: elige cualquier juego y pulsa «Iniciar Partida (Todos)».'
+    : 'Esperando a que el anfitrión elija juego e inicie la partida para todos…';
+
   const slotsEl = $('onlineSlots');
   const html = [0, 1, 2, 3].map(slot => {
     const p = info.players.find(x => x.slot === slot);
     if (p) {
+      const tag = slot === 0 ? 'HOST' : 'LISTO';
       const me = p.slot === info.mySlot ? ' (TÚ)' : '';
-      return `<div class="slot-box filled"><span>P${slot + 1} · ${p.name}${me}</span><span>EN SALA</span></div>`;
+      return `<div class="slot-box filled"><span>P${slot + 1} · ${p.name}${me}</span><span>${tag}</span></div>`;
     }
     return `<div class="slot-box"><span>P${slot + 1}</span><span>Libre</span></div>`;
   }).join('');
   slotsEl.innerHTML = html;
+});
+
+online.onRoomGame = gameId => {
+  if (!arcade) return;
+  const meta = arcade.select(gameId);
+  $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
+  $('onlineGameSelect').value = meta.id;
+  renderCatalog();
+  toast(`El anfitrión seleccionó: ${meta.title}`);
+};
+
+online.onMatchStart = msg => {
+  if (!arcade) return;
+  toast('¡El anfitrión inició la partida para todos!');
+  runSyncedCountdown(msg.gameId);
+};
+
+// Poblar selector de juego de la sala
+$('onlineGameSelect').innerHTML = GAME_CATALOG.map(g =>
+  `<option value="${g.id}">#${g.num} ${g.title}${g.online ? ' (2-4P)' : ''}${g.is3D ? ' [3D]' : ''}</option>`
+).join('');
+
+$('onlineGameSelect').addEventListener('change', e => {
+  const id = e.target.value;
+  const meta = arcade.select(id);
+  $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
+  renderCatalog();
+  if (online.connected && online.isHost) online.setRoomGame(id);
+});
+
+$('btnOnlineStartAll').addEventListener('click', () => {
+  if (online.connected && online.isHost) {
+    online.startMatchForAll($('onlineGameSelect').value);
+  }
 });
 
 $('onlineNick').value = online.myName;
@@ -175,11 +243,11 @@ if (urlSala) {
   else { $('onlineCode').value = urlSala.toUpperCase(); online.joinPrivate(urlSala); }
 }
 
-// ===== Arcade (Catálogo de 24 Juegos) =====
+// ===== Arcade (Catálogo de 24 Juegos · Three.js 3D + 2D) =====
 let activeGenre = 'all';
 let searchTerm = '';
 
-const arcade = new ArcadeManager($('gameCanvas'), hud => {
+arcade = new ArcadeManager($('gameCanvas'), $('webglContainer'), hud => {
   $('gameTitlePill').textContent = hud.title;
   $('gameScore').textContent = String(hud.score);
   $('gameHigh').textContent = String(hud.high);
@@ -199,7 +267,7 @@ function renderCatalog() {
 
   grid.innerHTML = list.map(g => `
     <button type="button" class="cart-card ${arcade.activeMeta.id === g.id ? 'active' : ''}" data-game-id="${g.id}">
-      <div class="cart-top"><span>#${g.num}</span><span>${g.online ? '<span class="tag-online">2-4P ONLINE</span>' : g.genre.toUpperCase()}</span></div>
+      <div class="cart-top"><span>#${g.num}${g.is3D ? ' · 3D' : ''}</span><span>${g.online ? '<span class="tag-online">2-4P ONLINE</span>' : g.genre.toUpperCase()}</span></div>
       <div class="cart-title">${g.title}</div>
       <div class="cart-desc">${g.desc}</div>
       <div class="cart-hi" data-hi-id="${g.id}">RÉCORD ${loadHi(g.id)}</div>
@@ -210,8 +278,11 @@ function renderCatalog() {
     card.addEventListener('click', () => {
       const meta = arcade.select(card.dataset.gameId);
       $('gameHelp').innerHTML = `<strong>${meta.title}:</strong> ${meta.help}`;
+      $('onlineGameSelect').value = meta.id;
+      if (online.connected && online.isHost) online.setRoomGame(meta.id);
       renderCatalog();
-      $('gameCanvas').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const view = meta.is3D ? $('webglContainer') : $('gameCanvas');
+      view.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
   });
 }
@@ -239,7 +310,10 @@ $('btnGameSfx').addEventListener('click', () => {
   if (sfx.enabled) sfx.coin();
 });
 
-$('btnGameStart').addEventListener('click', () => arcade.start());
+$('btnGameStart').addEventListener('click', () => {
+  if (online.connected && online.isHost) online.startMatchForAll(arcade.activeMeta.id);
+  else arcade.start();
+});
 $('btnGamePause').addEventListener('click', () => arcade.pause());
 $('btnGameReset').addEventListener('click', () => arcade.reset());
 

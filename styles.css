@@ -593,6 +593,54 @@ canvas.game-canvas {
   touch-action: none;
 }
 
+.webgl-stage {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 260px;
+  background: var(--canvas-bg);
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.webgl-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.countdown-overlay {
+  position: absolute;
+  inset: 36px 0 0 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: none;
+  place-items: center;
+  z-index: 15;
+  font-family: var(--font-mono);
+  font-size: 52px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+}
+
+.countdown-overlay.show {
+  display: grid;
+}
+
+.host-controls {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: var(--bw) solid var(--border);
+}
+
+.host-controls.visible {
+  display: flex;
+}
+
 .game-hud {
   display: flex;
   justify-content: space-between;
